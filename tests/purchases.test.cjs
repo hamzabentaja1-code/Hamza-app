@@ -45,3 +45,62 @@ test('supplier physical returns remove available stock once and respect purchase
   assert.throws(()=>prepareSupplierReturn({document:credit,purchase:{id:9,productId:'p1',qty:4,unitCost:100},movements,previouslyReturnedQuantity:3,createdAt:'2026-11-15T12:00:00.000Z'}),/الكمية اللي تشرت/);
   assert.throws(()=>prepareSupplierReturn({document:credit,purchase:{id:9,productId:'p1',qty:4,unitCost:100},movements:[{...movements[0],quantity:1}],previouslyReturnedQuantity:0,createdAt:'2026-11-15T12:00:00.000Z'}),/ما كافيش/);
 });
+
+test('paid and partially paid physical returns post one stock debit and durable noncash credit',()=>{
+  const {stageSupplierReturn}=require('../.test-build/purchases.js');
+  const {warehouseStock}=require('../.test-build/inventory.js');
+  const {supplierAccountLedger,normalizeSupplierPayments,recordSupplierCredit}=require('../.test-build/supplier-account.js');
+  const {calculateCashBalance}=require('../.test-build/domain/cash-register.js');
+  const {calculateBankBalance}=require('../.test-build/domain/bank-accounts.js');
+  const date='2026-11-28',createdAt=date+'T12:00:00.000Z';
+  const document=createPurchaseDocument({id:'return-1',number:'AV-1',kind:'supplier_credit',sourceDocumentId:'9',supplierId:'s1',warehouseId:'w',physicalReturn:true,createdAt,lines:[{productId:'p',description:'Product',quantity:1,unitCost:30,discount:0}]});
+  const movements=[{id:'restock',kind:'purchase',quantity:3,productId:'p',warehouseId:'w',createdAt}];
+  for(const [paidAmount,expected] of [[100,3000],[80,1000]]){
+    const purchase={id:9,productId:'p',qty:3,unitCost:30,total:100,paidAmount,supplierName:'Supplier'};
+    const input={document,purchase,documents:[document],movements,payments:[],id:11,date,createdAt};
+    const {movement,credit}=stageSupplierReturn(input);
+    const reloaded=normalizeSupplierPayments(JSON.parse(JSON.stringify([credit])));
+    assert.deepEqual(reloaded,[credit]);
+    assert.equal(warehouseStock([...movements,movement],'p','w'),2);
+    const ledger=supplierAccountLedger([purchase],reloaded);
+    assert.equal(ledger.dueByPurchase.get(9),0);
+    assert.equal(ledger.balances[0].availableCreditCentimes,expected);
+    assert.equal(ledger.balances[0].historicalReturnsCentimes,undefined);
+    assert.equal(ledger.balances[0].paid,paidAmount);
+    const future={...purchase,id:10,total:5,paidAmount:0};
+    const other={...future,id:12,supplierName:'Other'};
+    const next=supplierAccountLedger([purchase,future,other],reloaded);
+    assert.equal(next.dueByPurchase.get(10),0);
+    assert.equal(next.dueByPurchase.get(12),500);
+    assert.equal(next.balances.find(item=>item.supplierName==='Supplier').availableCreditCentimes,expected-500);
+    const bank={id:'bank',openingBalanceCentimes:10000};
+    assert.equal(calculateBankBalance(bank,[],[],reloaded),calculateBankBalance(bank,[],[],[]));
+    const cash={openingBalanceCentimes:10000,openingDate:date,manualEntries:[]};
+    const sources={payments:[],purchases:[],expenses:[],refunds:[]};
+    assert.equal(calculateCashBalance(cash,{...sources,supplierPayments:reloaded}),calculateCashBalance(cash,{...sources,supplierPayments:[]}));
+    assert.throws(()=>stageSupplierReturn({...input,movements:[...movements,movement]}),/من قبل/);
+    assert.throws(()=>stageSupplierReturn({...input,payments:reloaded,id:14}),/من قبل/);
+    assert.throws(()=>recordSupplierCredit({purchase,payments:[],amount:30,id:12,date,reference:'AV-2'}),/أكبر من الدين/);
+  }
+});
+
+test('supplier returns count archived and confirmed quantity and reject excess source value',()=>{
+  const {stageSupplierReturn}=require('../.test-build/purchases.js');
+  const date='2026-11-28',createdAt=date+'T12:00:00.000Z';
+  const document=createPurchaseDocument({id:'new',number:'AV-new',kind:'supplier_credit',sourceDocumentId:'9',supplierId:'s1',warehouseId:'w',physicalReturn:true,createdAt,lines:[{productId:'p',description:'Product',quantity:1,unitCost:30,discount:0}]});
+  const archived={id:3,purchaseId:9,supplierName:'Supplier',productName:'Product',qty:1,amountCentimes:3000,unitCost:30,date,reason:''};
+  const purchase={id:9,productId:'p',qty:3,unitCost:30,total:90,paidAmount:90,supplierName:'Supplier',historicalSupplierReturns:[archived]};
+  const movements=[{id:'receipt',productId:'p',warehouseId:'w',kind:'purchase',quantity:8,createdAt}];
+  const confirmed={...document,id:'old',number:'AV-old',status:'confirmed'};
+  const input={document,purchase,documents:[confirmed],movements,payments:[],id:11,date,createdAt};
+  const {supplierAccountLedger}=require('../.test-build/supplier-account.js');
+  const staged=stageSupplierReturn(input);
+  assert.equal(staged.movement.quantity,1);
+  const reconciled=supplierAccountLedger([purchase],[staged.credit]).balances[0];
+  assert.equal(reconciled.availableCreditCentimes,6000);
+  assert.equal(reconciled.historicalReturnsCentimes,3000);
+  assert.throws(()=>stageSupplierReturn({...input,purchase:{...purchase,qty:2}}),/الكمية اللي تشرت/);
+  assert.throws(()=>stageSupplierReturn({...input,purchase:{...purchase,total:89.99}}),/قيمة الشراء/);
+  assert.throws(()=>stageSupplierReturn({...input,document:{...document,globalDiscount:1}}),/قيمة الشراء/);
+  assert.throws(()=>stageSupplierReturn({...input,movements:[]}),/ما كافيش/);
+});

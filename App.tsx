@@ -23,7 +23,7 @@ import PosWorkspace from './src/PosWorkspace';
 import BarcodeScannerButton from './src/BarcodeScannerButton';
 import ProjectsWorkspace from './src/ProjectsWorkspace';
 import PurchaseDocumentsWorkspace from './src/PurchaseDocumentsWorkspace';
-import {PurchaseDocument,PurchaseKind,PurchaseLine,PurchaseStatus,changePurchaseStatus,convertPurchaseDocument,createPurchaseDocument,normalizePurchaseDocuments,prepareSupplierReturn,purchaseTotals,validatePurchase} from './src/purchases';
+import {PurchaseDocument,PurchaseKind,PurchaseLine,PurchaseStatus,changePurchaseStatus,convertPurchaseDocument,createPurchaseDocument,normalizePurchaseDocuments,stageSupplierReturn,purchaseTotals,validatePurchase} from './src/purchases';
 import {ProjectRecord,ProjectStatus,ProjectTaskAttachment,ProjectTaskPriority,addProjectTask,addProjectTaskAttachment,addProjectTimeEntry,assertProjectCanBeDeleted,createProject,normalizeProjects,removeProjectTask,removeProjectTaskAttachment,removeProjectTimeEntry,setProjectTaskDone,updateProjectDetails,updateProjectTask} from './src/projects';
 import {createTechnician,normalizeTechnicians,Technician,updateTechnician} from './src/technicians';
 import {createEquipment,normalizeEquipment,TechnicianEquipment,updateEquipment} from './src/technician-equipment';
@@ -842,8 +842,14 @@ export default function App() {
       const supplier=suppliers.find(item=>String(item.id)===current.supplierId);
       if(!purchase||!supplier||purchase.supplierName!==supplier.name)throw new Error('مرجع الشراء أو المورد غير موجود.');
       if(supplierPayments.some(item=>item.method==='إشعار دائن'&&item.reference===current.number))throw new Error('تسجل هاد الإشعار الدائن من قبل.');
-      if(current.physicalReturn)returnMovement=prepareSupplierReturn({document:current,purchase,movements:stockMovements,previouslyReturnedQuantity:purchaseDocuments.filter(item=>item.kind==='supplier_credit'&&item.status==='confirmed'&&item.physicalReturn&&item.sourceDocumentId===String(purchase.id)).reduce((sum,item)=>sum+item.lines.reduce((lineSum,line)=>lineSum+line.quantity,0),0),createdAt:new Date().toISOString()});
-      supplierCredit=recordSupplierCredit({purchase:{id:purchase.id,supplierName:purchase.supplierName,total:purchase.total,paidAmount:normalizePurchasePaidAmount(purchase.total,purchase.paidAmount)},payments:supplierPayments,maximumCentimes:supplierLedger.dueByPurchase.get(purchase.id)??0,amount:purchaseTotals(current).total,id:Date.now(),date:new Date().toLocaleDateString('fr-MA'),reference:current.number});
+      const accountPurchase={...purchase,paidAmount:normalizePurchasePaidAmount(purchase.total,purchase.paidAmount)};
+      const date=new Date(),entryId=date.getTime();
+      if(current.physicalReturn){
+        const staged=stageSupplierReturn({document:current,purchase:accountPurchase,documents:purchaseDocuments,movements:stockMovements,payments:supplierPayments,id:entryId,date:date.toLocaleDateString('fr-MA'),createdAt:date.toISOString()});
+        returnMovement=staged.movement;supplierCredit=staged.credit;
+      }else{
+        supplierCredit=recordSupplierCredit({purchase:accountPurchase,payments:supplierPayments,maximumCentimes:supplierLedger.dueByPurchase.get(purchase.id)??0,amount:purchaseTotals(current).total,id:entryId,date:date.toLocaleDateString('fr-MA'),reference:current.number});
+      }
     }
     const updated=changePurchaseStatus(current,status);
     if(supplierCredit)setSupplierPayments(rows=>[supplierCredit!,...rows]);

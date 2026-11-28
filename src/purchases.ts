@@ -1,4 +1,5 @@
 import {StockMovement,warehouseStock} from './inventory';
+import {recordSupplierReturnCredit,type SupplierAccountPurchase,type SupplierAccountPayment} from './supplier-account';
 
 export type PurchaseKind = "request" | "order" | "receipt" | "supplier_invoice" | "supplier_credit";
 export type PurchaseStatus = "draft" | "confirmed" | "received" | "cancelled";
@@ -94,6 +95,28 @@ export function prepareSupplierReturn(input:{document:PurchaseDocument;purchase:
   if(!document.warehouseId||!input.createdAt.trim())throw new Error('خاص اختيار المخزن وتاريخ الإرجاع.');
   if(line.quantity>warehouseStock([...input.movements],purchase.productId,document.warehouseId))throw new Error('المخزون فهاد المخزن ما كافيش للإرجاع.');
   return {id:`supplier-return-${document.id}`,productId:purchase.productId,warehouseId:document.warehouseId,kind:'return_out',quantity:line.quantity,unitCost:line.unitCost,createdAt:input.createdAt,reference:document.number,note:'إرجاع فعلي للمورد'};
+}
+
+/** Derive one validated stock movement and one noncash credit before changing any state. */
+export function stageSupplierReturn(input:{
+  document:PurchaseDocument; purchase:SupplierAccountPurchase&{productId?:string;qty:number;unitCost:number};
+  documents:readonly PurchaseDocument[]; movements:readonly StockMovement[]; payments:readonly SupplierAccountPayment[];
+  id:number; date:string; createdAt:string;
+}){
+  const {document,purchase}=input;
+  const reference=String(purchase.id);
+  const confirmed=input.documents.filter(item=>item.kind==='supplier_credit'&&item.status==='confirmed'&&item.physicalReturn&&item.sourceDocumentId===reference);
+  const previous=purchase.historicalSupplierReturns??[];
+  const previouslyReturnedQuantity=previous.reduce((sum,item)=>sum+item.qty,0)+confirmed.reduce((sum,item)=>sum+item.lines.reduce((qty,line)=>qty+line.quantity,0),0);
+  if(input.movements.some(item=>item.id==='supplier-return-'+document.id))throw new Error('تسجل هاد الإشعار الدائن من قبل.');
+  const movement=prepareSupplierReturn({...input,previouslyReturnedQuantity});
+  // Return value is based on the original unit cost, never an edited draft value.
+  const amountCentimes=Math.round(movement.quantity*purchase.unitCost*100);
+  const previousCentimes=previous.reduce((sum,item)=>sum+item.amountCentimes,0)+confirmed.reduce((sum,item)=>sum+Math.round(purchaseTotals(item).total*100),0);
+  const purchaseCentimes=Math.round(purchase.total*100);
+  if(document.globalDiscount!==0||Math.round(purchaseTotals(document).total*100)!==amountCentimes||!Number.isSafeInteger(amountCentimes)||!Number.isSafeInteger(previousCentimes)||!Number.isSafeInteger(purchaseCentimes)||previousCentimes+amountCentimes>purchaseCentimes)throw new Error('قيمة الإرجاع كتفوت قيمة الشراء الأصلية أو ما مطابقاش ليها.');
+  const credit=recordSupplierReturnCredit({purchase,payments:input.payments,amount:amountCentimes/100,id:input.id,date:input.date,reference:document.number});
+  return {movement,credit};
 }
 
 export function supplierOutstanding(invoiceTotal: number, payments: SupplierPayment[], supplierId: string): number {
