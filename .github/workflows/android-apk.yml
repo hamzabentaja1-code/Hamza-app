@@ -9,6 +9,14 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      smoke_profile:
+        description: Android 35 primary or Android 29 infrastructure fallback (typing only for speech)
+        type: choice
+        options:
+          - api35
+          - api29
+        default: api35
 
 permissions:
   contents: read
@@ -125,6 +133,29 @@ jobs:
           bash scripts/verify-android-smoke.sh dist/signed arm64-v8a
           bash scripts/verify-android-smoke.sh dist/signed x86_64
 
+      - name: Record manifest from the signed APK
+        shell: bash
+        run: |
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?Android SDK not set}}"
+          aapt_path="$(find "$sdk/build-tools" -type f -name aapt -print | sort -V | tail -n 1)"
+          test -x "$aapt_path"
+          mapfile -d '' -t apks < <(find dist/signed -type f -name '*.apk' -print0)
+          test "${#apks[@]}" -eq 1
+          manifest="$("$aapt_path" dump badging "${apks[0]}" | sed -n '1p')"
+          [[ "$manifest" == "package: name='com.hamza.app' versionCode="* && "$manifest" == *" versionName="* ]]
+          printf '%s\n' "$manifest"
+
+      - name: Choose Android emulator profile
+        id: smoke_profile
+        env:
+          SMOKE_PROFILE: ${{ inputs.smoke_profile }}
+        run: |
+          case "${SMOKE_PROFILE:-api35}" in
+            api35) printf 'api=35\ntarget=google_apis\nprofile=pixel_6\n' >> "$GITHUB_OUTPUT" ;;
+            api29) printf 'api=29\ntarget=default\nprofile=pixel_2\n' >> "$GITHUB_OUTPUT" ;;
+            *) echo "Unsupported emulator profile" >&2; exit 2 ;;
+          esac
+
       - name: Verify KVM on hosted Linux
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -136,10 +167,10 @@ jobs:
       - name: Install and run Maestro tests on the exact release
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
-          target: google_apis
+          api-level: ${{ steps.smoke_profile.outputs.api }}
+          target: ${{ steps.smoke_profile.outputs.target }}
           arch: x86_64
-          profile: pixel_6
+          profile: ${{ steps.smoke_profile.outputs.profile }}
           disable-linux-hw-accel: false
           disable-animations: false
           script: bash scripts/verify-android-smoke.sh dist/signed x86_64 --run
