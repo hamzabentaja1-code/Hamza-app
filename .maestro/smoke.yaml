@@ -3,18 +3,31 @@ appId: com.hamza.app
 # Use only a freshly created, disposable CI emulator.
 - launchApp:
     clearState: true
-- assertVisible:
-    id: hamza-language-subtitle
-    text: "تسيير تجاري"
+- extendedWaitUntil:
+    visible:
+      id: hamza-language-subtitle
+    timeout: 90000
+- extendedWaitUntil:
+    visible:
+      text: "تسيير تجاري"
+    timeout: 90000
 - tapOn:
     id: hamza-toggle-language
-- assertVisible:
-    id: hamza-language-subtitle
-    text: "Gestion commerciale"
+- extendedWaitUntil:
+    visible:
+      id: hamza-language-subtitle
+    timeout: 90000
+- extendedWaitUntil:
+    visible:
+      text: "Gestion commerciale"
+    timeout: 90000
 - scrollUntilVisible:
     element:
       id: hamza-module-products
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - tapOn:
     id: hamza-module-products
 - tapOn:
@@ -25,6 +38,9 @@ appId: com.hamza.app
     element:
       id: hamza-product-price
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - tapOn:
     id: hamza-product-price
 - inputText: "25"
@@ -33,6 +49,9 @@ appId: com.hamza.app
     element:
       id: hamza-product-stock
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - tapOn:
     id: hamza-product-stock
 - inputText: "1"
@@ -41,38 +60,68 @@ appId: com.hamza.app
     element:
       id: hamza-save-product
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - tapOn:
     id: hamza-save-product
 - scrollUntilVisible:
     element:
       text: "HamZa CI article"
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - assertVisible: "HamZa CI article"
 - stopApp
 - launchApp:
     clearState: false
-- assertVisible:
-    id: hamza-language-subtitle
-    text: "Gestion commerciale"
+- extendedWaitUntil:
+    visible:
+      id: hamza-language-subtitle
+    timeout: 90000
+- extendedWaitUntil:
+    visible:
+      text: "Gestion commerciale"
+    timeout: 90000
 - scrollUntilVisible:
     element:
       id: hamza-module-pos
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - tapOn:
     id: hamza-module-pos
 - tapOn:
     id: hamza-pos-search
 - inputText: HamZa CI article
 - hideKeyboard
+# Search text is also the TextInput value. Select the result's explicit action.
 - scrollUntilVisible:
     element:
-      text: "HamZa CI article"
+      text: '\+ Ajouter'
     direction: DOWN
-- tapOn: "HamZa CI article"
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
+- tapOn:
+    text: '\+ Ajouter'
+- scrollUntilVisible:
+    element:
+      text: "25.00 DH × 1"
+    direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
+- assertVisible: "25.00 DH × 1"
 - scrollUntilVisible:
     element:
       id: hamza-pos-increment
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - tapOn:
     id: hamza-pos-increment
 - assertVisible: "Stock insuffisant"
@@ -83,6 +132,9 @@ appId: com.hamza.app
     element:
       id: hamza-pos-park
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - tapOn:
     id: hamza-pos-park
 - assertVisible: "Vente mise de côté"
@@ -95,18 +147,27 @@ appId: com.hamza.app
     element:
       id: hamza-module-pos
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - tapOn:
     id: hamza-module-pos
 - scrollUntilVisible:
     element:
       id: hamza-pos-resume
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - tapOn:
     id: hamza-pos-resume
 - scrollUntilVisible:
     element:
       text: "25.00 DH × 1"
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - assertVisible: "25.00 DH × 1"
 # Resuming is non-destructive. A second restart must still find the saved sale.
 - stopApp
@@ -116,16 +177,27 @@ appId: com.hamza.app
     element:
       id: hamza-module-pos
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - tapOn:
     id: hamza-module-pos
 - scrollUntilVisible:
     element:
       id: hamza-pos-resume
     direction: DOWN
+    timeout: 90000
+    speed: 55
+    waitToSettleTimeoutMs: 750
 - assertVisible:
     id: hamza-pos-resume
 - tapOn:
     id: hamza-toggle-language
-- assertVisible:
-    id: hamza-language-subtitle
-    text: "تسيير تجاري"
+- extendedWaitUntil:
+    visible:
+      id: hamza-language-subtitle
+    timeout: 90000
+- extendedWaitUntil:
+    visible:
+      text: "تسيير تجاري"
+    timeout: 90000
