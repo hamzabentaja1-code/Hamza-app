@@ -1,3 +1,4 @@
+import {migrateHistoricalProjects} from './historical-projects';
 import {migrateHistoricalSupplierInvoices,verifyHistoricalSupplierInvoiceArchive} from './historical-supplier-invoices';
 import {checkHistoricalSupplierReturnCopies,linkHistoricalSupplierReturns} from './historical-supplier-returns';
 import {migrateHistoricalCustomerReturns} from './historical-customer-returns';
@@ -31,7 +32,7 @@ const oldKind:Readonly<Record<string,StockMovementKind>>={
   adjustment:'adjustment',stock_count:'adjustment',transfer_in:'transfer_in',transfer_out:'transfer_out',
 };
 const unsafe=['cheques','chequeEvents',
-  'productVariants','variantStockMovements','customerOrders','workTasks','workOrders','workTimeEntries','equipment','parkedPosCarts','projects'];
+  'productVariants','variantStockMovements','customerOrders','workOrders','workTimeEntries','equipment','parkedPosCarts'];
 
 /** Translate only demonstrated historical shapes. With material unreconciled records, leave original data untouched. */
 export function adaptHistoricalSnapshot(data:Row):Row{
@@ -44,11 +45,13 @@ export function adaptHistoricalSnapshot(data:Row):Row{
     return data;
   }
   if(!Array.isArray(data.inventoryMovements)&&!Array.isArray(data.cashMovements)&&
-      !Array.isArray(data.bankMovements)&&!Array.isArray(data.supplierReturns)&&
+      !Array.isArray(data.bankMovements)&&!Array.isArray(data.supplierReturns)&&data.workTasks===undefined&&
       !rows(data,'supplierInvoices').length&&!rows(data,'supplierInvoicePayments').length&&!rows(data,'purchaseOrders').length&&
       !rows(data,'purchases').some(row=>row.paidCentimes!==undefined&&row.paidAmount===undefined))return data;
   if(Array.isArray(data.stockMovements))throw new Error(HISTORICAL_REVIEW);
   for(const key of unsafe)need(rows(data,key).length===0);
+  need(data.taskAttachmentFiles===undefined);
+  const historicalProjects=migrateHistoricalProjects(rows(data,'projects'),rows(data,'workTasks'),HISTORICAL_REVIEW);
 
   const places=new Map<string,Row>([[DEFAULT_WAREHOUSE.id,{...DEFAULT_WAREHOUSE}]]);
   const seenWarehouse=new Set<string>();
@@ -190,7 +193,8 @@ export function adaptHistoricalSnapshot(data:Row):Row{
   const cashAccount=entries.length||coveredRows.length?
     {...EMPTY_CASH_ACCOUNT,historicalJournal:validateHistoricalCashJournal({entries,coveredRows})}:EMPTY_CASH_ACCOUNT;
   const customerReturns=migrateHistoricalCustomerReturns(rows(data,'salesReturns'),sales,rows(data,'documents'),stock,warehouseId);
-  return {...data,hamzaHistoricalMapping:1,...customerReturns,historicalSupplierInvoices:historicalInvoices.archive,products,warehouses:[...places.values()],stockMovements:stock,
+  const {workTasks:_,...source}=data;
+  return {...source,...historicalProjects,hamzaHistoricalMapping:1,...customerReturns,historicalSupplierInvoices:historicalInvoices.archive,products,warehouses:[...places.values()],stockMovements:stock,
     activeWarehouseId:warehouseId(data.activeWarehouseId),customers:contacts('customers'),suppliers:contacts('suppliers'),
     sales,purchases:migratedBuys,supplierPayments,bankAccounts,cashAccount};
 }

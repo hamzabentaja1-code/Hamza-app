@@ -1,7 +1,7 @@
 export type ProjectStatus='مخطط'|'جارٍ'|'مكتمل'|'متوقف';
 export type ProjectTaskPriority='عادي'|'مهم'|'عاجل';
 export type ProjectTaskAttachment={id:string;name:string;uri:string;mimeType?:string;size:number};
-export type ProjectTask={id:number;title:string;done:boolean;dueDate?:string;priority?:ProjectTaskPriority;assignee?:string;attachments?:ProjectTaskAttachment[]};
+export type ProjectTask={id:number;title:string;done:boolean;dueDate?:string;priority?:ProjectTaskPriority;assignee?:string;attachments?:ProjectTaskAttachment[];historicalDetails?:Record<string,unknown>};
 export type ProjectTimeEntry={id:number;technician:string;technicianId?:number;date:string;hours:number;hourlyRate:number;note?:string};
 export type ProjectRecord={
   id:number;
@@ -12,6 +12,7 @@ export type ProjectRecord={
   status:ProjectStatus;
   tasks:ProjectTask[];
   timeEntries:ProjectTimeEntry[];
+  historicalDetails?:Record<string,unknown>;
 };
 export type ProjectExpense={id:number;projectId?:number;amount:number};
 export const MAX_TASK_ATTACHMENT_BYTES=5*1024*1024;

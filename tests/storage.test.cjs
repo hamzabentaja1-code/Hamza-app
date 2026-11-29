@@ -22,12 +22,17 @@ function fixture(initial={}){
   const storage=new Map(Object.entries(initial)),files=new Map();
   const flags={};
   const fsMock={
-    documentDirectory:nativePath,EncodingType:{UTF8:'utf8'},
-    getInfoAsync:async uri=>files.has(uri)?{exists:true,isDirectory:false,size:Buffer.byteLength(files.get(uri),'utf8')}:{exists:false},
-    readAsStringAsync:async uri=>files.get(uri),
-    writeAsStringAsync:async (uri,value)=>{
+    documentDirectory:nativePath,EncodingType:{UTF8:'utf8',Base64:'base64'},
+    makeDirectoryAsync:async()=>{},
+    getInfoAsync:async uri=>files.has(uri)?{exists:true,isDirectory:false,size:Buffer.isBuffer(files.get(uri))?files.get(uri).length:Buffer.byteLength(files.get(uri),'utf8')}:{exists:false},
+    readAsStringAsync:async (uri,options)=>Buffer.isBuffer(files.get(uri))?files.get(uri).toString(options?.encoding||'utf8'):files.get(uri),
+    writeAsStringAsync:async (uri,value,options)=>{
       if(flags.failFile)throw Error('no disk space');
-      files.set(uri,flags.badWrite?'wrong':value);
+      if(options?.encoding==='base64'){
+        const bytes=Buffer.from(value,'base64');
+        if(flags.corruptAttachment)bytes[0]^=255;
+        files.set(uri,bytes);
+      }else files.set(uri,flags.badWrite?'wrong':value);
     },
     deleteAsync:async uri=>{if(flags.failUnlink)throw Error('unlink failed');files.delete(uri);},
   };
@@ -37,7 +42,7 @@ function fixture(initial={}){
   };
   function restart(){
     const exports={};
-    vm.runInNewContext(code,{exports,require:name=>name==='expo-file-system/legacy'?fsMock:name==='./domain/historical-snapshot'?require('../.test-build/domain/historical-snapshot.js'):{default:asMock}});
+    vm.runInNewContext(code,{exports,require:name=>name==='expo-file-system/legacy'?fsMock:name==='./domain/historical-snapshot'?require('../.test-build/domain/historical-snapshot.js'):name==='./projects'?require('../.test-build/projects.js'):{default:asMock}});
     return exports;
   }
   return {storage,files,flags,restart,api:restart()};
@@ -225,7 +230,12 @@ test('a supported 40 MiB snapshot plus six 4.5 MiB files fits a portable backup 
   const legacyRecord='x'.repeat(40*1024*1024);
   const binary=Buffer.alloc(4.5*1024*1024,19).toString('base64');
   const taskAttachmentFiles=Array.from({length:6},(_,i)=>({id:'fixture-'+i,base64:binary}));
-  const data={products:[{id:1,name:'Fixture'}],customerArchive:legacyRecord,taskAttachmentFiles};
+  const attachments=taskAttachmentFiles.map((row,i)=>({
+    id:row.id,name:'fixture-'+i+'.bin',uri:'file:///previous-install/fixture-'+i+'.bin',size:4.5*1024*1024
+  }));
+  const projects=[{id:100,name:'Fixture',customerName:'',budget:0,status:'مخطط',timeEntries:[],
+    tasks:[{id:200,title:'Files',done:false,attachments}]}];
+  const data={products:[{id:1,name:'Fixture'}],customerArchive:legacyRecord,projects,taskAttachmentFiles};
   const json=await f.api.createBackup(data);
   assert.ok(Buffer.byteLength(json)>f.api.MAX_SNAPSHOT_BYTES);
   assert.ok(Buffer.byteLength(json)<f.api.MAX_BACKUP_BYTES);
@@ -233,10 +243,15 @@ test('a supported 40 MiB snapshot plus six 4.5 MiB files fits a portable backup 
   assert.equal(decoded.taskAttachmentFiles.length,6);
   assert.equal(decoded.taskAttachmentFiles[5].base64,binary);
   assert.equal(decoded.customerArchive.length,legacyRecord.length);
-  // Embedded files must be staged separately before committing the live snapshot.
-  await assert.rejects(f.api.restoreAppData(decoded),/تجاوز الحد/);
-  const {taskAttachmentFiles:_,...records}=decoded;
-  await f.api.restoreAppData(records);
+  // Orphaned payloads fail closed; linked payloads stage outside the 64 MiB live JSON budget.
+  await assert.rejects(f.api.restoreAppData({...decoded,projects:[]}),/مرفقات/);
+  const restored=await f.api.restoreAppData(decoded);
+  assert.equal(restored.taskAttachmentFiles,undefined);
+  assert.equal(restored.projects[0].tasks[0].attachments.length,6);
+  for(const file of restored.projects[0].tasks[0].attachments){
+    assert.ok(file.uri.startsWith(nativePath+'task-attachments/'));
+    assert.equal(f.files.get(file.uri).toString('base64'),binary);
+  }
   assert.equal((await read(f.restart())).customerArchive.length,legacyRecord.length);
 });
 
@@ -298,4 +313,92 @@ test('failure during unlink leaves a harmless orphan and can retry on a queued w
   f.flags.failUnlink=false;
   assert.equal((await f.api.writeAppData(taskSnapshot(false),[taskPdf]))[0],taskPdf);
   assert.equal(f.files.has(taskPdf),false);
+});
+
+const projectLegacyFile=Buffer.from('%PDF-1.4\n% archival bytes\n\u0000\u00fe', 'utf8');
+const projectLegacySecondFile=Buffer.from([0x00,0x7f,0x80,0xff]);
+function projectLegacySample(){
+  return {
+    language:'FR',products:[],inventoryMovements:[],cashMovements:[],
+    customers:[{id:22,name:'Atelier fictif'}],
+    projects:[{id:42,name:'Câblage اختبار',customerName:'Atelier fictif',budget:700,spent:97.15,status:'active',
+      startDate:'2026-11-01',dueDate:'2026-11-30',notes:'Projet historique فقط'}],
+    workTasks:[
+      {id:43,projectId:42,title:'Préparer le chantier',assignee:'Chef fictif',priority:'high',dueDate:'2026-11-15',
+        durationHours:2.25,status:'doing',recurrence:'monthly',recurrenceEndDate:'2027-01-15',attachments:[
+          {id:'archived-test-pdf',name:'plan.pdf',mimeType:'application/pdf',dataUri:'data:application/pdf;base64,'+projectLegacyFile.toString('base64'),createdAt:'2026-11-10T10:00:00.000Z'},
+          {id:'archived-test-binary',name:'fixture.bin',mimeType:'application/octet-stream',dataUri:'data:application/octet-stream;base64,'+projectLegacySecondFile.toString('base64'),createdAt:'2026-11-10T10:10:00.000Z'}
+        ]},
+      {id:44,title:'Tâche sans projet',assignee:'',priority:'low',dueDate:'',durationHours:0,status:'done',attachments:[]}
+    ],
+  };
+}
+function checkProjectMigration(actual,files){
+  const p=actual.projects.find(row=>row.id===42);
+  assert.equal(p.name,'Câblage اختبار');assert.equal(p.customerName,'Atelier fictif');
+  assert.equal(p.status,'جارٍ');assert.equal(p.targetDate,'2026-11-30');assert.equal(p.budget,700);
+  assert.equal(p.historicalDetails.startDate,'2026-11-01');
+  assert.equal(p.historicalDetails.recordedSpent,97.15);
+  assert.equal(p.historicalDetails.notes,'Projet historique فقط');
+  assert.equal(p.timeEntries.length,0);
+  const t=p.tasks[0];
+  assert.equal(t.id,43);assert.equal(t.assignee,'Chef fictif');assert.equal(t.priority,'عاجل');
+  assert.equal(t.dueDate,'2026-11-15');assert.equal(t.done,false);
+  assert.equal(t.historicalDetails.status,'doing');assert.equal(t.historicalDetails.durationHours,2.25);
+  assert.equal(t.historicalDetails.recurrence,'monthly');
+  assert.equal(t.historicalDetails.recurrenceEndDate,'2027-01-15');
+  assert.equal(t.historicalDetails.attachments[0].createdAt,'2026-11-10T10:00:00.000Z');
+  assert.equal(t.historicalDetails.attachments[0].dataUri,undefined);
+  assert.equal(t.attachments.length,2);assert.notEqual(t.attachments[0].uri,t.attachments[1].uri);
+  assert.equal(t.attachments[0].id,'archived-test-pdf');
+  assert.equal(t.attachments[0].size,projectLegacyFile.length);
+  assert.deepEqual(files.get(t.attachments[0].uri),projectLegacyFile);
+  assert.deepEqual(files.get(t.attachments[1].uri),projectLegacySecondFile);
+  assert.equal(actual.projects.find(row=>row.historicalDetails?.unlinkedTasks).tasks[0].id,44);
+  assert.equal(actual.projects.find(row=>row.historicalDetails?.unlinkedTasks).tasks[0].done,true);
+  assert.equal(actual.taskAttachmentFiles,undefined);
+  assert.equal(actual.workTasks,undefined);
+}
+test('old project and standalone task migrate from chunks and JSON without modifying the old snapshot or duplicating files',async()=>{
+  const original=projectLegacySample(),chunks=oldChunks(original),native=fixture(chunks);
+  const first=await read(native.api);checkProjectMigration(first,native.files);
+  const oldExport=JSON.parse(await native.api.exportOriginalBackup());
+  assert.equal(oldExport.data.projects[0].tasks[0].id,43);
+  const entries=Object.entries(chunks);for(const [id,value] of entries)assert.equal(native.storage.get(id),value);
+  const reopened=await read(native.restart());checkProjectMigration(reopened,native.files);
+  assert.equal(reopened.projects[0].tasks[0].attachments[0].uri,first.projects[0].tasks[0].attachments[0].uri);
+  const other=fixture();
+  const portable=await native.api.createBackup({
+    projects:reopened.projects,taskAttachmentFiles:reopened.projects[0].tasks[0].attachments.map(file=>({id:file.id,base64:native.files.get(file.uri).toString('base64')}))
+  });
+  checkProjectMigration(await other.api.restoreBackup(portable),other.files);
+  checkProjectMigration(await read(other.restart()),other.files);
+  const oldPortable=fixture();
+  checkProjectMigration(await oldPortable.api.restoreBackup(json(original)),oldPortable.files);
+});
+test('malformed or ambiguous old project records and staged write failures do not replace live data',async()=>{
+  const f=fixture();await read(f.api);await f.api.writeAppData({products:[{id:5}]});
+  const pointer=f.storage.get(modern);
+  for(const alter of [
+    old=>{old.workTasks[0].projectId=999;},
+    old=>{old.workTasks.push(old.workTasks[0]);},
+    old=>{old.workTasks[0].attachments[1].id=old.workTasks[0].attachments[0].id;},
+    old=>{old.workTasks[0].attachments[0].dataUri='data:application/pdf;base64,!';},
+    old=>{old.workTasks[0].dueDate='2026-02-31';},
+    old=>{old.workTimeEntries=[{id:7}];},
+  ]){
+    const old=projectLegacySample();alter(old);
+    await assert.rejects(f.api.restoreBackup(json(old)));assert.equal(f.storage.get(modern),pointer);
+  }
+  for(const flag of ['failFile','failCommit','corruptAttachment']){
+    f.flags[flag]=true;
+    await assert.rejects(f.api.restoreBackup(json(projectLegacySample())));
+    assert.equal(f.storage.get(modern),pointer);f.flags[flag]=false;
+    assert.equal([...f.files.keys()].filter(uri=>uri.includes('task-attachments')).length,0);
+    assert.equal((await read(f.restart())).products[0].id,5);
+  }
+  const original=projectLegacySample(),legacy=fixture(oldChunks(original));
+  legacy.flags.corruptAttachment=true;
+  await assert.rejects(read(legacy.api));assert.equal(legacy.storage.has(modern),false);
+  assert.equal(JSON.parse(await legacy.api.exportOriginalBackup()).data.workTasks[0].id,43);
 });

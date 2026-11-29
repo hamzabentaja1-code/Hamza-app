@@ -4,12 +4,11 @@ import {productDeletionBlock} from './src/domain/product-deletion';
 import {allocatePosLineTotals} from './src/pos';
 import type {ArchivedSupplierInvoice} from './src/domain/historical-supplier-invoices';
 import type {HistoricalSupplierReturn} from './src/domain/historical-supplier-returns';
-import {adaptHistoricalSnapshot} from './src/domain/historical-snapshot';
 import {assertVisitSlot,changeVisitStatus,createFieldVisit,FieldVisit,normalizeFieldVisits,updateFieldVisit,VisitInput,VisitStatus} from './src/domain/field-agenda';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {SafeAreaView, View, Text, Pressable, ScrollView, TextInput, StyleSheet, Alert, ActivityIndicator, Image, Linking, unstable_batchedUpdates} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
-import {MAX_BACKUP_BYTES,decodeHamzaBackup,readAppData,writeAppData,createBackup,restoreAppData,exportOriginalBackup} from './src/storage';
+import {MAX_BACKUP_BYTES,decodeHamzaBackup,readAppData,writeAppData,createBackup,restoreBackup,exportOriginalBackup} from './src/storage';
 import {appendProductPhoto, productPhotos, removeProductPhoto, serializeProductPhotos} from './src/product-gallery';
 import {fingerprintJpegDataUri} from './src/image-fingerprint';
 import {rankUniqueProductImageMatches} from './src/domain/image-search';
@@ -95,48 +94,6 @@ type Quote = QuoteRecord;
 type CommercialDocument = ConvertedDocument & {paidCentimes?:number;creditedCentimes?:number};
 type Payment = {id:number; customerName:string; amount:number; method:string; date:string; note:string; documentId?:number; allocations?:{documentId:number;amountCentimes:number}[];openingBalanceAppliedCentimes?:number;bankAccountId?:string;reference?:string};
 const purchaseDocumentLocks=new Set<string>();
-async function materializeBackupTaskAttachments(projects:ProjectRecord[],value:unknown,staged:string[]):Promise<ProjectRecord[]>{
-  const invalid='مرفقات النسخة الاحتياطية ناقصة أو غير صالحة.';
-  const files=new Map<string,{body:string;bytes:number}>();
-  let total=0;
-  if(value!==undefined&&!Array.isArray(value))throw new Error(invalid);
-  for(const row of (value??[]) as unknown[]){
-    if(typeof row!=='object'||row===null)throw new Error(invalid);
-    const {id,base64}=row as {id?:unknown;base64?:unknown};
-    if(typeof id!=='string'||!id.trim()||files.has(id)||typeof base64!=='string')throw new Error(invalid);
-    const bytes=taskAttachmentBase64Bytes(base64);
-    if(bytes===undefined)throw new Error(invalid);
-    total+=bytes;
-    assertTaskAttachmentBudget(total);
-    files.set(id,{body:base64,bytes});
-  }
-  const expected=projects.flatMap(project=>project.tasks.flatMap(task=>task.attachments||[]));
-  if(!expected.length&&!files.size)return projects;
-  const ids=new Set(expected.map(item=>item.id));
-  if(ids.size!==expected.length||ids.size!==files.size||expected.some(item=>!files.has(item.id)))throw new Error(invalid);
-  const root=FileSystem.documentDirectory;if(!root)throw new Error('ما قدرناش نوصلو لمجلد ملفات التطبيق.');
-  const directory=`${root}task-attachments/`;await FileSystem.makeDirectoryAsync(directory,{intermediates:true});
-  const output:ProjectRecord[]=[];let sequence=0;
-  const stamp=Date.now();
-  for(const project of projects){const tasks=[];
-    for(const task of project.tasks){const attachments=[];
-      for(const attachment of task.attachments||[]){
-        const file=files.get(attachment.id)!;
-        const ext=attachment.name.match(/\.[a-zA-Z0-9]{1,10}$/)?.[0]||'';
-        let uri:string;
-        do{uri=`${directory}restored-${stamp}-${++sequence}${ext}`;}while((await FileSystem.getInfoAsync(uri)).exists);
-        staged.push(uri);
-        await FileSystem.writeAsStringAsync(uri,file.body,{encoding:FileSystem.EncodingType.Base64});
-        const info=await FileSystem.getInfoAsync(uri);
-        if(!info.exists||info.isDirectory||info.size!==file.bytes)throw new Error(invalid);
-        attachments.push({...attachment,uri,size:info.size});
-      }
-      tasks.push({...task,...(task.attachments?{attachments}:{})});
-    }
-    output.push({...project,tasks});
-  }
-  return output;
-}
 export default function App() {
   const [screen,setScreen]=useState('الرئيسية');
   const voiceScreen=useRef(screen);
@@ -1041,7 +998,7 @@ export default function App() {
     return FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.UTF8});
   };
   const chooseBackupFile=async()=>{try{
-    const result=await DocumentPicker.getDocumentAsync({type:['application/json','text/json'],copyToCacheDirectory:true,multiple:false});
+    const result=await DocumentPicker.getDocumentAsync({type:'*/*',copyToCacheDirectory:true,multiple:false});
     if(result.canceled||!result.assets.length)return;
     const {uri,name}=result.assets[0];
     setBackupFile(undefined);setBackupText('');
@@ -1053,15 +1010,10 @@ export default function App() {
   const importBackup=()=>{Alert.alert(tr('استرجاع البيانات'),tr('هاد العملية غادي تعوض البيانات الحالية بالنسخة اللي لصقتي. واش متأكد؟'),[{text:tr('إلغاء'),style:'cancel'},{text:tr('استرجاع'),style:'destructive',onPress:async()=>{
     if(backupRestoreLock.current)return;
     backupRestoreLock.current=true;
-    const staged:string[]=[];
-    let committed=false;
     try{setBackupBusy(true);
-    const source=adaptHistoricalSnapshot(decodeHamzaBackup(backupFile?await readPortableBackupFile(backupFile.uri):backupText));
-    const restoredProjects=await materializeBackupTaskAttachments(normalizeProjects(source.projects),source.taskAttachmentFiles,staged);
-    const {taskAttachmentFiles:_,...rest}=source;
-    const d=await restoreAppData({...rest,projects:restoredProjects});
-    committed=true;
-    setLanguage(d.language==='FR'?'FR':'AR');setCompanyProfile(normalizeCompanyProfile(d.companyProfile));setNumberingPrefixes(normalizeDocumentNumberPrefixes(d.numberingPrefixes));setWarehouses(normalizeWarehouses(d.warehouses));setActiveWarehouseId(typeof d.activeWarehouseId==='string'&&normalizeWarehouses(d.warehouses).some(w=>w.id===d.activeWarehouseId)?d.activeWarehouseId:'main');setProducts(Array.isArray(d.products)?d.products as Product[]:[]);setStockMovements(Array.isArray(d.stockMovements)?d.stockMovements as StockMovement[]:(Array.isArray(d.products)?(d.products as Product[]).filter(p=>p.qty>0).map(p=>({id:'opening-backup-'+p.id,productId:String(p.id),warehouseId:'main',kind:'opening' as const,quantity:p.qty,unitCost:p.costPrice||0,createdAt:new Date().toISOString(),note:'رصيد افتتاحي مرحّل من النسخة الاحتياطية'})):[]));setCustomers(Array.isArray(d.customers)?d.customers as Customer[]:[]);setSales(Array.isArray(d.sales)?d.sales as Sale[]:[]);setPurchases(Array.isArray(d.purchases)?(d.purchases as Purchase[]).map(p=>({...p,paidAmount:normalizePurchasePaidAmount(p.total,p.paidAmount)})):[]);setHistoricalSupplierInvoices(Array.isArray(d.historicalSupplierInvoices)?d.historicalSupplierInvoices as ArchivedSupplierInvoice[]:[]);setPurchaseDocuments(normalizePurchaseDocuments(d.purchaseDocuments));setExpenses(Array.isArray(d.expenses)?d.expenses as Expense[]:[]);setSuppliers(Array.isArray(d.suppliers)?d.suppliers as Supplier[]:[]);setQuotes(Array.isArray(d.quotes)?d.quotes as Quote[]:[]);setPayments(Array.isArray(d.payments)?d.payments as Payment[]:[]);setDocuments(Array.isArray(d.documents)?d.documents as CommercialDocument[]:[]);setParkedPosSales(normalizeParkedPosSales(d.parkedPosSales));setProjects(restoredProjects);saveFieldVisits(normalizeFieldVisits(d.fieldVisits));setTechnicians(normalizeTechnicians(d.technicians));setTechnicianEquipment(normalizeEquipment(d.technicianEquipment,normalizeTechnicians(d.technicians).map(item=>item.id)));setPayrollSettlements(normalizePayrollSettlements(d.payrollSettlements,normalizeTechnicians(d.technicians)));setRecurringExpenseRules(normalizeRecurringExpenses(d.recurringExpenseRules));setSalesReturns(normalizeSalesReturns(d.salesReturns));setSupplierPayments(normalizeSupplierPayments(d.supplierPayments));setCashAccount(normalizeCashAccount(d.cashAccount));const normalizedBanks=normalizeBankAccounts(d.bankAccounts);setBankAccounts(normalizedBanks);setBankTransfers(normalizeBankTransfers(d.bankTransfers,normalizedBanks));setBankStatementLines(normalizeBankStatementLines(d.bankStatementLines,normalizedBanks));setConfirmedBankStatementLineIds(Array.isArray(d.confirmedBankStatementLineIds)?(d.confirmedBankStatementLineIds as unknown[]).filter((id):id is string=>typeof id==='string'):[]);setBankReconciliationHistory(normalizeBankReconciliationHistory(d.bankReconciliationHistory,normalizedBanks));setStorageReady(true);setBackupText('');setBackupFile(undefined);Alert.alert(tr('تم الاسترجاع'),tr('ترجعات البيانات بنجاح.'));}catch(e){Alert.alert(tr('تعذر الاسترجاع'),e instanceof Error?tr(e.message):tr('النسخة غير صالحة.'));}finally{if(!committed)await Promise.all(staged.map(uri=>FileSystem.deleteAsync(uri,{idempotent:true}).catch(()=>undefined)));backupRestoreLock.current=false;setBackupBusy(false);}}}]);};
+    const d=await restoreBackup(backupFile?await readPortableBackupFile(backupFile.uri):backupText);
+    const restoredProjects=normalizeProjects(d.projects);
+    setLanguage(d.language==='FR'?'FR':'AR');setCompanyProfile(normalizeCompanyProfile(d.companyProfile));setNumberingPrefixes(normalizeDocumentNumberPrefixes(d.numberingPrefixes));setWarehouses(normalizeWarehouses(d.warehouses));setActiveWarehouseId(typeof d.activeWarehouseId==='string'&&normalizeWarehouses(d.warehouses).some(w=>w.id===d.activeWarehouseId)?d.activeWarehouseId:'main');setProducts(Array.isArray(d.products)?d.products as Product[]:[]);setStockMovements(Array.isArray(d.stockMovements)?d.stockMovements as StockMovement[]:(Array.isArray(d.products)?(d.products as Product[]).filter(p=>p.qty>0).map(p=>({id:'opening-backup-'+p.id,productId:String(p.id),warehouseId:'main',kind:'opening' as const,quantity:p.qty,unitCost:p.costPrice||0,createdAt:new Date().toISOString(),note:'رصيد افتتاحي مرحّل من النسخة الاحتياطية'})):[]));setCustomers(Array.isArray(d.customers)?d.customers as Customer[]:[]);setSales(Array.isArray(d.sales)?d.sales as Sale[]:[]);setPurchases(Array.isArray(d.purchases)?(d.purchases as Purchase[]).map(p=>({...p,paidAmount:normalizePurchasePaidAmount(p.total,p.paidAmount)})):[]);setHistoricalSupplierInvoices(Array.isArray(d.historicalSupplierInvoices)?d.historicalSupplierInvoices as ArchivedSupplierInvoice[]:[]);setPurchaseDocuments(normalizePurchaseDocuments(d.purchaseDocuments));setExpenses(Array.isArray(d.expenses)?d.expenses as Expense[]:[]);setSuppliers(Array.isArray(d.suppliers)?d.suppliers as Supplier[]:[]);setQuotes(Array.isArray(d.quotes)?d.quotes as Quote[]:[]);setPayments(Array.isArray(d.payments)?d.payments as Payment[]:[]);setDocuments(Array.isArray(d.documents)?d.documents as CommercialDocument[]:[]);setParkedPosSales(normalizeParkedPosSales(d.parkedPosSales));setProjects(restoredProjects);saveFieldVisits(normalizeFieldVisits(d.fieldVisits));setTechnicians(normalizeTechnicians(d.technicians));setTechnicianEquipment(normalizeEquipment(d.technicianEquipment,normalizeTechnicians(d.technicians).map(item=>item.id)));setPayrollSettlements(normalizePayrollSettlements(d.payrollSettlements,normalizeTechnicians(d.technicians)));setRecurringExpenseRules(normalizeRecurringExpenses(d.recurringExpenseRules));setSalesReturns(normalizeSalesReturns(d.salesReturns));setSupplierPayments(normalizeSupplierPayments(d.supplierPayments));setCashAccount(normalizeCashAccount(d.cashAccount));const normalizedBanks=normalizeBankAccounts(d.bankAccounts);setBankAccounts(normalizedBanks);setBankTransfers(normalizeBankTransfers(d.bankTransfers,normalizedBanks));setBankStatementLines(normalizeBankStatementLines(d.bankStatementLines,normalizedBanks));setConfirmedBankStatementLineIds(Array.isArray(d.confirmedBankStatementLineIds)?(d.confirmedBankStatementLineIds as unknown[]).filter((id):id is string=>typeof id==='string'):[]);setBankReconciliationHistory(normalizeBankReconciliationHistory(d.bankReconciliationHistory,normalizedBanks));setStorageReady(true);setBackupText('');setBackupFile(undefined);Alert.alert(tr('تم الاسترجاع'),tr('ترجعات البيانات بنجاح.'));}catch(e){Alert.alert(tr('تعذر الاسترجاع'),e instanceof Error?tr(e.message):tr('النسخة غير صالحة.'));}finally{backupRestoreLock.current=false;setBackupBusy(false);}}}]);};
   const exportPdf=async(title:string,customerName:string,lines:string[],total:number,documentDate?:string,imageRows?:Array<{text:string;imageData?:string}>,documentKind?:PdfDocumentKind)=>{
     try{
       const date=documentDate||new Date().toLocaleDateString(language==='AR'?'ar-MA':'fr-MA');

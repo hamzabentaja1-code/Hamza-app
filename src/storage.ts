@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as FileSystem from 'expo-file-system/legacy';
 import {adaptHistoricalSnapshot} from './domain/historical-snapshot';
+import {assertTaskAttachmentBudget,normalizeProjects,taskAttachmentBase64Bytes,type ProjectRecord} from './projects';
 
 export const HAMZA_STORAGE_KEY = 'hamza_app_data_v03';
 export const HAMZA_SNAPSHOT_KEY = 'hamza_app_snapshot_v2';
@@ -120,11 +121,71 @@ async function readOriginal():Promise<Record<string,unknown>|null>{
   return legacy===null?null:readLegacy(legacy);
 }
 
+async function materializeBackupTaskAttachments(projects:ProjectRecord[],value:unknown,staged:string[]):Promise<ProjectRecord[]>{
+  const invalid='مرفقات النسخة الاحتياطية ناقصة أو غير صالحة.';
+  const files=new Map<string,{body:string;bytes:number}>();
+  let total=0;
+  if(value!==undefined&&!Array.isArray(value))throw new Error(invalid);
+  for(const row of (value??[]) as unknown[]){
+    if(typeof row!=='object'||row===null)throw new Error(invalid);
+    const {id,base64}=row as {id?:unknown;base64?:unknown};
+    if(typeof id!=='string'||!id.trim()||files.has(id)||typeof base64!=='string')throw new Error(invalid);
+    const bytes=taskAttachmentBase64Bytes(base64);
+    if(bytes===undefined)throw new Error(invalid);
+    total+=bytes;
+    assertTaskAttachmentBudget(total);
+    files.set(id,{body:base64,bytes});
+  }
+  const expected=projects.flatMap(project=>project.tasks.flatMap(task=>task.attachments||[]));
+  if(!expected.length&&!files.size)return projects;
+  const ids=new Set(expected.map(item=>item.id));
+  if(ids.size!==expected.length||ids.size!==files.size||expected.some(item=>files.get(item.id)?.bytes!==item.size))throw new Error(invalid);
+  const root=FileSystem.documentDirectory;if(!root)throw new Error('ما قدرناش نوصلو لمجلد ملفات التطبيق.');
+  const directory=`${root}task-attachments/`;await FileSystem.makeDirectoryAsync(directory,{intermediates:true});
+  const output:ProjectRecord[]=[];let sequence=0;
+  const stamp=Date.now();
+  for(const project of projects){const tasks=[];
+    for(const task of project.tasks){const attachments=[];
+      for(const attachment of task.attachments||[]){
+        const file=files.get(attachment.id)!;
+        const ext=attachment.name.match(/\.[a-zA-Z0-9]{1,10}$/)?.[0]||'';
+        let uri:string;
+        do{uri=`${directory}restored-${stamp}-${++sequence}${ext}`;}while((await FileSystem.getInfoAsync(uri)).exists);
+        staged.push(uri);
+        await FileSystem.writeAsStringAsync(uri,file.body,{encoding:FileSystem.EncodingType.Base64});
+        const info=await FileSystem.getInfoAsync(uri);
+        if(!info.exists||info.isDirectory||info.size!==file.bytes||
+          await FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.Base64})!==file.body)throw new Error(invalid);
+        attachments.push({...attachment,uri,size:info.size});
+      }
+      tasks.push({...task,...(task.attachments?{attachments}:{})});
+    }
+    output.push({...project,tasks});
+  }
+  return output;
+}
+/** Stage and verify attachment bytes before committing a portable or legacy snapshot. */
+async function persistPortableSnapshot(portable:Record<string,unknown>):Promise<Record<string,unknown>>{
+  const staged:string[]=[];
+  try{
+    const {taskAttachmentFiles,...records}=portable;
+    const projects=await materializeBackupTaskAttachments(normalizeProjects(records.projects),taskAttachmentFiles,staged);
+    const snapshot={...records,projects};
+    await persist(snapshot,true);
+    return snapshot;
+  }catch(error){
+    await Promise.all(staged.map(uri=>FileSystem.deleteAsync(uri,{idempotent:true}).catch(()=>undefined)));
+    throw error;
+  }
+}
+
 export function readAppData<T extends Record<string,unknown>>(fallback:T):Promise<T>{
   return queued(async()=>{
     try{
       const original=await readOriginal();
-      lastRead=original===null?{}:adaptHistoricalSnapshot(original);
+      if(original?.taskAttachmentFiles!==undefined)throw new Error(invalidData);
+      const migrated=original===null?{}:adaptHistoricalSnapshot(original);
+      lastRead=migrated.taskAttachmentFiles===undefined?migrated:await persistPortableSnapshot(migrated);
       writesBlocked=false;
       return original===null?fallback:lastRead as T;
     }catch(error){
@@ -146,8 +207,9 @@ export function exportOriginalBackup():Promise<string>{
 
 async function persist(data:Record<string,unknown>,restoring:boolean):Promise<void>{
   if(writesBlocked&&!restoring)throw new Error('توقف الحفظ لحماية البيانات الأصلية. أعد فتح التطبيق أو استرجع نسخة احتياطية صالحة.');
-  const merged={...(restoring?{}:lastRead),...data,schemaVersion:HAMZA_SCHEMA_VERSION};
+  const merged:Record<string,unknown>={...(restoring?{}:lastRead),...data,schemaVersion:HAMZA_SCHEMA_VERSION};
   assertBusinessShape(merged,invalidData,true);
+  if(merged.taskAttachmentFiles!==undefined)throw new Error(invalidData);
   const snapshot=JSON.stringify(merged);
   const size=utf8Bytes(snapshot);
   if(size>MAX_SNAPSHOT_BYTES)throw new Error(oversized);
@@ -229,10 +291,13 @@ export function decodeHamzaBackup(json:string):Record<string,unknown>{
 export async function restoreAppData(data:Record<string,unknown>):Promise<Record<string,unknown>>{
   assertBusinessShape(data,invalidBackup,true);
   const adapted=adaptHistoricalSnapshot(data);
-  await queued(()=>persist(adapted,true));
-  return adapted;
+  return queued(async()=>{
+    if(adapted.taskAttachmentFiles!==undefined)return persistPortableSnapshot(adapted);
+    await persist(adapted,true);
+    return adapted;
+  });
 }
 
 export function restoreBackup(json:string):Promise<Record<string,unknown>>{
-  return Promise.resolve().then(()=>restoreAppData(decodeHamzaBackup(json)));
+  return queued(()=>persistPortableSnapshot(adaptHistoricalSnapshot(decodeHamzaBackup(json))));
 }
