@@ -402,3 +402,48 @@ test('malformed or ambiguous old project records and staged write failures do no
   await assert.rejects(read(legacy.api));assert.equal(legacy.storage.has(modern),false);
   assert.equal(JSON.parse(await legacy.api.exportOriginalBackup()).data.workTasks[0].id,43);
 });
+
+test('backup compatibility rejects unsupported historical services and customer orders before any writes',async()=>{
+  // Catalog, accepted quote and order draft shapes from the November 10 source.
+  const item={id:5,name:'Cable',kind:'product',price:25,qty:5};
+  const move={id:'opening-5',kind:'opening',productId:5,productName:'Cable',quantityDelta:5,date:'2026-11-09T12:00:00Z',warehouseId:'warehouse-default'};
+  const base={products:[item],inventoryMovements:[move],cashMovements:[],bankMovements:[]};
+  const line={productId:5,productName:'Cable',qty:3,unitPrice:25,trackStock:true};
+  const quote={id:51,number:'DEV-1',customerName:'Client',status:'مقبول',total:75,lines:[{...line,total:75}]};
+  const order={id:52,number:'CMD-1',customerName:'Client',sourceQuoteId:51,date:'2026-11-10',
+    status:'draft',total:75,lines:[{...line,fulfilledQty:0}],deliveryDocumentIds:[],invoiceDocumentIds:[]};
+  const draft={...base,quotes:[quote],customerOrders:[order],documents:[]};
+  // Model the linked partial-delivery record shape, not proof the archived app could produce it.
+  const partial={...draft,products:[{...item,qty:4}],customerOrders:[{...order,status:'partially_fulfilled',
+    lines:[{...line,fulfilledQty:1}],deliveryDocumentIds:[53]}],
+    documents:[{id:53,number:'BL-1',type:'delivery',customerName:'Client',total:25,date:'10/11/2026',
+      status:'صادرة',sourceQuoteId:51,lines:[{...line,qty:1,total:25}]}],
+    inventoryMovements:[move,{...move,id:'customer-order-delivery-53-0',kind:'delivery',
+      quantityDelta:-1,date:'2026-11-10T12:00:00Z',sourceId:'53'}]};
+  const service={...base,products:[item,{id:6,name:'Installation',kind:'service',qty:0,
+    price:45,quotePrice:50,invoicePrice:55,costPrice:15}]};
+  const f=fixture();
+  await f.api.writeAppData({products:[{id:99}]});
+  const original=[...f.storage],files=[...f.files];
+  assert.doesNotThrow(()=>f.api.checkBackupCompatibility(json(base)));
+  for(const [data,message] of [[service,/خدمات/u],[draft,/طلبات الزبناء/u],[partial,/طلبات الزبناء/u]]){
+    const payload=json(data);
+    assert.doesNotThrow(()=>f.api.decodeHamzaBackup(payload));
+    assert.throws(()=>f.api.checkBackupCompatibility(payload),message);
+    await assert.rejects(f.api.restoreBackup(payload),message);
+    assert.deepEqual([...f.storage],original);
+    assert.deepEqual([...f.files],files);
+  }
+  assert.equal((await read(f.restart())).products[0].id,99);
+});
+
+test('backup compatibility checks attachment declarations and bytes without staging files',async()=>{
+  const f=fixture();
+  const projects=[{id:1,name:'Site',customerName:'Client',budget:0,status:'مخطط',timeEntries:[],tasks:[{id:2,title:'Photo',done:false,attachments:[{id:'p',name:'photo.jpg',uri:'file:///old.jpg',size:4}]}]}];
+  const valid={products:[],projects,taskAttachmentFiles:[{id:'p',base64:'AAECAw=='}]};
+  assert.doesNotThrow(()=>f.api.checkBackupCompatibility(json(valid)));
+  assert.throws(()=>f.api.checkBackupCompatibility(json({...valid,taskAttachmentFiles:[]})),/مرفقات/u);
+  assert.throws(()=>f.api.checkBackupCompatibility(json({...valid,taskAttachmentFiles:[{id:'p',base64:'AAEC'}]})),/مرفقات/u);
+  assert.equal(f.storage.size,0);
+  assert.equal(f.files.size,0);
+});

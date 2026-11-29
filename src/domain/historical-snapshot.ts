@@ -10,6 +10,8 @@ import {parseReportDate} from '../report-filters';
 
 type Row=Record<string,unknown>;
 export const HISTORICAL_REVIEW='هاد النسخة القديمة فيها سجلات ما قدرناش نطابقوها بأمان. البيانات الأصلية ما تبدلاتش.';
+const HISTORICAL_SERVICES='هاد النسخة القديمة فيها خدمات ما يمكنش نرجعوها بأمان. ما تحيدش النسخة الأصلية.';
+const HISTORICAL_CUSTOMER_ORDERS='هاد النسخة القديمة فيها طلبات الزبناء ما يمكنش نرجعوها بأمان. ما تحيدش النسخة الأصلية.';
 const need=(condition:unknown)=>{if(!condition)throw new Error(HISTORICAL_REVIEW);};
 const oldDefault='warehouse-default';
 const warehouseId=(value:unknown)=>typeof value==='string'&&value.trim()&&value!==oldDefault?value:DEFAULT_WAREHOUSE.id;
@@ -32,7 +34,7 @@ const oldKind:Readonly<Record<string,StockMovementKind>>={
   adjustment:'adjustment',stock_count:'adjustment',transfer_in:'transfer_in',transfer_out:'transfer_out',
 };
 const unsafe=['cheques','chequeEvents',
-  'productVariants','variantStockMovements','customerOrders','workOrders','workTimeEntries','equipment','parkedPosCarts'];
+  'productVariants','variantStockMovements','workOrders','workTimeEntries','equipment','parkedPosCarts'];
 
 /** Translate only demonstrated historical shapes. With material unreconciled records, leave original data untouched. */
 export function adaptHistoricalSnapshot(data:Row):Row{
@@ -49,6 +51,8 @@ export function adaptHistoricalSnapshot(data:Row):Row{
       !rows(data,'supplierInvoices').length&&!rows(data,'supplierInvoicePayments').length&&!rows(data,'purchaseOrders').length&&
       !rows(data,'purchases').some(row=>row.paidCentimes!==undefined&&row.paidAmount===undefined))return data;
   if(Array.isArray(data.stockMovements))throw new Error(HISTORICAL_REVIEW);
+  if(rows(data,'customerOrders').length)throw new Error(HISTORICAL_CUSTOMER_ORDERS);
+  if(rows(data,'products').some(item=>item.kind==='service'))throw new Error(HISTORICAL_SERVICES);
   for(const key of unsafe)need(rows(data,key).length===0);
   need(data.taskAttachmentFiles===undefined);
   const historicalProjects=migrateHistoricalProjects(rows(data,'projects'),rows(data,'workTasks'),HISTORICAL_REVIEW);
@@ -85,7 +89,7 @@ export function adaptHistoricalSnapshot(data:Row):Row{
 
   const productIds=new Set<number>();
   const products=rows(data,'products').map(item=>{
-    if(!positiveId(item.id)||productIds.has(item.id)||!text(item.name)||!nonnegative(item.price)||!integer(item.qty)||item.qty<0||item.kind==='service')
+    if(!positiveId(item.id)||productIds.has(item.id)||!text(item.name)||!nonnegative(item.price)||!integer(item.qty)||item.qty<0)
       throw new Error(HISTORICAL_REVIEW);
     productIds.add(item.id);
     // The previous app initialized older products without a ledger in its main warehouse.

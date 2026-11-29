@@ -121,25 +121,31 @@ async function readOriginal():Promise<Record<string,unknown>|null>{
   return legacy===null?null:readLegacy(legacy);
 }
 
-async function materializeBackupTaskAttachments(projects:ProjectRecord[],value:unknown,staged:string[]):Promise<ProjectRecord[]>{
-  const invalid='مرفقات النسخة الاحتياطية ناقصة أو غير صالحة.';
+const invalidAttachments='مرفقات النسخة الاحتياطية ناقصة أو غير صالحة.';
+
+function validateBackupTaskAttachments(projects:ProjectRecord[],value:unknown){
   const files=new Map<string,{body:string;bytes:number}>();
   let total=0;
-  if(value!==undefined&&!Array.isArray(value))throw new Error(invalid);
+  if(value!==undefined&&!Array.isArray(value))throw new Error(invalidAttachments);
   for(const row of (value??[]) as unknown[]){
-    if(typeof row!=='object'||row===null)throw new Error(invalid);
+    if(typeof row!=='object'||row===null)throw new Error(invalidAttachments);
     const {id,base64}=row as {id?:unknown;base64?:unknown};
-    if(typeof id!=='string'||!id.trim()||files.has(id)||typeof base64!=='string')throw new Error(invalid);
+    if(typeof id!=='string'||!id.trim()||files.has(id)||typeof base64!=='string')throw new Error(invalidAttachments);
     const bytes=taskAttachmentBase64Bytes(base64);
-    if(bytes===undefined)throw new Error(invalid);
+    if(bytes===undefined)throw new Error(invalidAttachments);
     total+=bytes;
     assertTaskAttachmentBudget(total);
     files.set(id,{body:base64,bytes});
   }
   const expected=projects.flatMap(project=>project.tasks.flatMap(task=>task.attachments||[]));
-  if(!expected.length&&!files.size)return projects;
   const ids=new Set(expected.map(item=>item.id));
-  if(ids.size!==expected.length||ids.size!==files.size||expected.some(item=>files.get(item.id)?.bytes!==item.size))throw new Error(invalid);
+  if(ids.size!==expected.length||ids.size!==files.size||expected.some(item=>files.get(item.id)?.bytes!==item.size))throw new Error(invalidAttachments);
+  return files;
+}
+
+async function materializeBackupTaskAttachments(projects:ProjectRecord[],value:unknown,staged:string[]):Promise<ProjectRecord[]>{
+  const files=validateBackupTaskAttachments(projects,value);
+  if(!files.size)return projects;
   const root=FileSystem.documentDirectory;if(!root)throw new Error('ما قدرناش نوصلو لمجلد ملفات التطبيق.');
   const directory=`${root}task-attachments/`;await FileSystem.makeDirectoryAsync(directory,{intermediates:true});
   const output:ProjectRecord[]=[];let sequence=0;
@@ -155,7 +161,7 @@ async function materializeBackupTaskAttachments(projects:ProjectRecord[],value:u
         await FileSystem.writeAsStringAsync(uri,file.body,{encoding:FileSystem.EncodingType.Base64});
         const info=await FileSystem.getInfoAsync(uri);
         if(!info.exists||info.isDirectory||info.size!==file.bytes||
-          await FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.Base64})!==file.body)throw new Error(invalid);
+          await FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.Base64})!==file.body)throw new Error(invalidAttachments);
         attachments.push({...attachment,uri,size:info.size});
       }
       tasks.push({...task,...(task.attachments?{attachments}:{})});
@@ -288,6 +294,18 @@ export function decodeHamzaBackup(json:string):Record<string,unknown>{
   return envelope.data;
 }
 
+function prepareBackup(json:string):Record<string,unknown>{
+  const adapted=adaptHistoricalSnapshot(decodeHamzaBackup(json));
+  assertBusinessShape(adapted,invalidBackup,true);
+  return adapted;
+}
+
+/** Check format, legacy compatibility and attachment contents without replacing or staging records. */
+export function checkBackupCompatibility(json:string):void{
+  const adapted=prepareBackup(json);
+  validateBackupTaskAttachments(normalizeProjects(adapted.projects),adapted.taskAttachmentFiles);
+}
+
 export async function restoreAppData(data:Record<string,unknown>):Promise<Record<string,unknown>>{
   assertBusinessShape(data,invalidBackup,true);
   const adapted=adaptHistoricalSnapshot(data);
@@ -299,5 +317,5 @@ export async function restoreAppData(data:Record<string,unknown>):Promise<Record
 }
 
 export function restoreBackup(json:string):Promise<Record<string,unknown>>{
-  return queued(()=>persistPortableSnapshot(adaptHistoricalSnapshot(decodeHamzaBackup(json))));
+  return queued(()=>persistPortableSnapshot(prepareBackup(json)));
 }
