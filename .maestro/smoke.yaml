@@ -14,7 +14,11 @@ appId: com.hamza.app
 - assertVisible: "تسيير تجاري"
 - assertVisible: "الرئيسية"
 - assertVisible: "المنتجات"
+- scrollUntilVisible:
+    element:
+      text: "نقطة البيع"
+    direction: DOWN
 - tapOn: "نقطة البيع"
 - assertVisible: "نقطة البيع"
-- tapOn: "الرئيسية"
+- tapOn: "⌂ الرئيسية"
 - assertVisible: "HamZa"
