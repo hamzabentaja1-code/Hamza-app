@@ -496,12 +496,17 @@ export default function App() {
     exportPdf('Reçu de vente',data.customerName,[...records.map(record=>record.productName+' × '+record.qty+' — '+record.total.toFixed(2)+' DH'),tr('طريقة الأداء:')+' '+tr(methodLabel),...(data.paymentMethod==='credit'&&paidCentimes>0?[tr('طريقة أداء التسبيق')+': '+tr(receivedMethodLabel)]:[]),tr('المؤدى الآن:')+' '+(paidCentimes/100).toFixed(2)+' DH',...(creditedCentimes>0?[tr('رصيد سابق مستعمل:')+' '+(creditedCentimes/100).toFixed(2)+' DH']:[]),...(due>0?[tr('الباقي:')+' '+due.toFixed(2)+' DH']:[])],data.total);
     return true;
   };
-  const go=(s:string)=>{setScreen(s);setSearch('');};
+  const screenScrollRef=useRef<ScrollView>(null);
+  const go=(s:string)=>{
+    setScreen(s);
+    setSearch('');
+    screenScrollRef.current?.scrollTo({y:0,animated:false});
+  };
   const productImageDistance=new Map(imageSearchMatches.map(match=>[match.id,match.distance]));
   const visibleProducts=products.filter(product=>imageSearchActive?productImageDistance.has(product.id):[product.name,product.reference||'',product.barcode||'',product.category||'',product.brand||'',product.unit||'',product.variant||''].some(value=>value.toLowerCase().includes(productSearch.trim().toLowerCase()))).sort((left,right)=>imageSearchActive?(productImageDistance.get(left.id)??65)-(productImageDistance.get(right.id)??65):0);
   if(!loaded)return <SafeAreaView style={s.safe}><StatusBar style="light"/><ActivityIndicator color={GOLD} style={{flex:1}}/></SafeAreaView>;
   return <SafeAreaView style={[s.safe,{direction:getLayoutDirection(language)}]}><StatusBar style="light"/><View style={s.header}><View><Text style={s.brand}>HamZa</Text><Text style={s.sub}>{language==='FR'?'Gestion commerciale':'تسيير تجاري'}</Text></View><Pressable testID="language-toggle" onPress={()=>setLanguage(language==='AR'?'FR':'AR')} style={s.lang}><Text style={s.gold}>{language}</Text></Pressable></View>
-    <ScrollView contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={screenScrollRef} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
       {!storageReady&&<View style={s.note}><Text style={s.panelText}>{tr('الحفظ متوقف لحماية بياناتك. استرجع نسخة احتياطية صالحة قبل المتابعة.')}</Text><Pressable onPress={()=>go('النسخ الاحتياطي')}><Text style={s.gold}>{tr('فتح النسخ الاحتياطي')}</Text></Pressable></View>}<View style={s.topline}><Pressable onPress={()=>go('الرئيسية')}><Text style={s.back}>{tr('⌂ الرئيسية')}</Text></Pressable><Text style={s.heading}>{tr(screen)}</Text></View>
       {screen==='الرئيسية'?<>
         <View style={s.hero}><Text style={s.heroLabel}>{tr('مرحبا بك في')}</Text><Text style={s.heroTitle}>HamZa</Text><Text style={s.heroText}>{tr('تسيير تجارتك من مكان واحد')}</Text></View>
