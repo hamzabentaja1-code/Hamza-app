@@ -2,11 +2,23 @@ appId: com.hamza.app
 ---
 - launchApp:
     clearState: false
-- assertVisible: "HamZa"
+- extendedWaitUntil:
+    visible: "HamZa"
+    timeout: 60000
+- assertVisible: "تسيير تجاري"
+- tapOn:
+    id: "language-toggle"
 - assertVisible: "Gestion commerciale"
+- tapOn:
+    id: "language-toggle"
+- assertVisible: "تسيير تجاري"
 - assertVisible: "الرئيسية"
 - assertVisible: "المنتجات"
+- scrollUntilVisible:
+    element:
+      text: "نقطة البيع"
+    direction: DOWN
 - tapOn: "نقطة البيع"
 - assertVisible: "نقطة البيع"
-- tapOn: "الرئيسية"
+- tapOn: "⌂ الرئيسية"
 - assertVisible: "HamZa"
