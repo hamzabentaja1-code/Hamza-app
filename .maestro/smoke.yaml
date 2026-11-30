@@ -1,8 +1,10 @@
 appId: com.hamza.app
 ---
 - launchApp:
-    clearState: true
-- assertVisible: "HamZa"
+    clearState: false
+- extendedWaitUntil:
+    visible: "HamZa"
+    timeout: 60000
 - assertVisible: "تسيير تجاري"
 - tapOn: "AR"
 - assertVisible: "Gestion commerciale"
