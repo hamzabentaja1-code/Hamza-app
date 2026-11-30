@@ -6,9 +6,11 @@ appId: com.hamza.app
     visible: "HamZa"
     timeout: 60000
 - assertVisible: "تسيير تجاري"
-- tapOn: "AR"
+- tapOn:
+    id: "language-toggle"
 - assertVisible: "Gestion commerciale"
-- tapOn: "FR"
+- tapOn:
+    id: "language-toggle"
 - assertVisible: "تسيير تجاري"
 - assertVisible: "الرئيسية"
 - assertVisible: "المنتجات"
