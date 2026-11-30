@@ -261,6 +261,7 @@ const fr: Record<string, string> = {
   "الهاتف / WhatsApp (اختياري)": "Téléphone / WhatsApp (facultatif)",
   "العنوان (اختياري)": "Adresse (facultatif)",
   "إضافة المورد": "Ajouter un fournisseur",
+  "عملية": "vente(s)",
   "تسجيل عملية بيع": "Enregistrer une vente",
   "تأكيد البيع وتحديث المخزون": "Confirmer la vente et mettre à jour le stock",
   "تسجيل شراء وإضافة للمخزون": "Enregistrer un achat et ajouter au stock",
