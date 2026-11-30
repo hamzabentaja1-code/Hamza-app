@@ -143,7 +143,7 @@ jobs:
       - name: Build signed release APK
         if: github.event_name == 'workflow_dispatch'
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a,x86_64
 
       - name: Verify APK signature
         if: github.event_name == 'workflow_dispatch'
@@ -151,6 +151,7 @@ jobs:
         run: |
           APK="$(find android/app/build/outputs/apk/release -type f -name '*.apk' | head -n 1)"
           test -n "$APK"
+          unzip -p "$APK" lib/x86_64/libreactnative.so > /dev/null
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
