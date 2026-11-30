@@ -134,7 +134,7 @@ export default function App() {
       }
       const matches=rankUniqueProductImageMatches(queryFingerprint,candidates,14,20);
       setImageSearchMatches(matches.map(match=>({id:match.item.id,distance:match.distance})));
-    }catch(error){Alert.alert(tr('تعذر تحميل الصورة'),error instanceof Error?error.message:tr('اختار صورة أخرى.'));}
+    }catch(error){Alert.alert(tr('تعذر تحميل الصورة'),error instanceof Error?tr(error.message):tr('اختار صورة أخرى.'));}
     finally{setImageSearchBusy(false);}
   };
   const addProject=(input:{name:string;customerName:string;budget:number;targetDate:string})=>{try{const project=createProject(input,Date.now());setProjects(current=>[project,...current]);Alert.alert(tr('تمت إضافة المشروع'),project.name);}catch(error){Alert.alert(tr('تعذر إضافة المشروع'),error instanceof Error?tr(error.message):tr('راجع البيانات وحاول من جديد.'));}};
@@ -270,9 +270,9 @@ export default function App() {
       if(ref)seenRefs.add(ref);if(code)seenBarcodes.add(code);
       imported.push({id:Date.now()+imported.length,name:productName,reference:reference||undefined,barcode:barcode||undefined,category:category||undefined,brand:brand||undefined,unit:unit||undefined,variant:variant||undefined,costPrice:cost,price:salePrice,qty:quantity});
     }
-    if(!imported.length){Alert.alert(tr('ما تزاد حتى منتج'),`الأسطر المرفوضة: ${rejected}. راجع الصيغة والمرجع والباركود.`);return;}
+    if(!imported.length){Alert.alert(tr('ما تزاد حتى منتج'),`${tr('الأسطر المرفوضة: ')}${rejected}. ${tr('راجع الصيغة والمرجع والباركود.')}`);return;}
     setProducts(current=>[...imported,...current]);setStockMovements(current=>[...current,...imported.filter(p=>p.qty>0).map(p=>({id:'opening-'+p.id,productId:String(p.id),warehouseId:'main',kind:'opening' as const,quantity:p.qty,unitCost:p.costPrice||0,createdAt:new Date().toISOString(),note:'رصيد افتتاحي من الاستيراد الجماعي'}))]);setProductBulkText('');
-    Alert.alert(tr('تم الاستيراد'),`تزادو ${imported.length} منتج. الأسطر المرفوضة أو المكررة: ${rejected}.`);
+    Alert.alert(tr('تم الاستيراد'),`${tr('تزادو ')}${imported.length}${tr('منتج. الأسطر المرفوضة أو المكررة: ')}${rejected}.`);
   };
   const exportCsvFile=async(filename:string,headers:CsvCell[],rows:CsvCell[][])=>{
     try{
@@ -305,7 +305,7 @@ export default function App() {
   };
   const removeCustomer=(contact:Customer)=>{if(!canDeleteCustomer(contact.name,contact.openingBalanceCentimes,[sales,quotes,payments,documents,projects,salesReturns])){Alert.alert(tr('تعذر حذف الزبون'),tr('ما يمكنش حذف زبون عندو معاملات؛ استعمل تعديل الاسم باش يبقى كشف الحساب محفوظ.'));return;}setCustomers(items=>items.filter(item=>item.id!==contact.id));};
   const removeSupplier=(contact:Supplier)=>{if(!canDeleteSupplier(contact.name,contact.openingBalanceCentimes,[purchases,supplierPayments])){Alert.alert(tr('تعذر حذف المورد'),tr('ما يمكنش حذف مورد عندو معاملات؛ استعمل تعديل الاسم باش يبقى كشف الحساب محفوظ.'));return;}setSuppliers(items=>items.filter(item=>item.id!==contact.id));};
-  const addSale=()=>{const p=products.find(x=>String(x.id)===saleProduct);const c=customers.find(x=>String(x.id)===saleCustomer);const q=Number(saleQty);if(!p||!c||!Number.isInteger(q)||q<1){Alert.alert(tr('معلومات ناقصة'),tr('اختار منتج وزبون ودخل كمية صحيحة.'));return;}const available=warehouseStock(stockMovements,String(p.id),activeWarehouseId);if(q>available){Alert.alert(tr('المخزون غير كافٍ'),`${tr('المتوفر في المخزن المحدد هو')} ${available}.`);return;}const bankAccount=salePaymentMethod==='نقداً'?undefined:bankAccounts.find(item=>item.id===saleBankAccountId);if(salePaymentMethod!=='نقداً'&&!bankAccount){Alert.alert(tr('معلومات ناقصة'),tr('اختار الحساب البنكي للتحويل.'));return;}const sale:Sale={id:Date.now(),productId:p.id,warehouseId:activeWarehouseId,productName:p.name,customerName:c.name,qty:q,unitPrice:p.price,unitCost:p.costPrice,total:q*p.price,date:new Date().toLocaleDateString('fr-MA'),paymentMethod:salePaymentMethod,...(bankAccount?{bankAccountId:bankAccount.id}:{})};setSales(v=>[sale,...v]);setPayments(current=>[{id:sale.id,customerName:c.name,amount:sale.total,method:salePaymentMethod,date:sale.date,note:'بيع مباشر',...(bankAccount?{bankAccountId:bankAccount.id}:{})},...current]);setProducts(v=>v.map(x=>x.id===p.id?{...x,qty:x.qty-q}:x));setStockMovements(v=>[...v,{id:'sale-'+sale.id,productId:String(p.id),warehouseId:activeWarehouseId,kind:'sale',quantity:q,createdAt:new Date().toISOString(),reference:String(sale.id),note:'بيع مباشر'}]);setSaleQty('1');Alert.alert(tr('تم تسجيل البيع'),`المجموع: ${sale.total.toFixed(2)} DH`);};
+  const addSale=()=>{const p=products.find(x=>String(x.id)===saleProduct);const c=customers.find(x=>String(x.id)===saleCustomer);const q=Number(saleQty);if(!p||!c||!Number.isInteger(q)||q<1){Alert.alert(tr('معلومات ناقصة'),tr('اختار منتج وزبون ودخل كمية صحيحة.'));return;}const available=warehouseStock(stockMovements,String(p.id),activeWarehouseId);if(q>available){Alert.alert(tr('المخزون غير كافٍ'),`${tr('المتوفر في المخزن المحدد هو')} ${available}.`);return;}const bankAccount=salePaymentMethod==='نقداً'?undefined:bankAccounts.find(item=>item.id===saleBankAccountId);if(salePaymentMethod!=='نقداً'&&!bankAccount){Alert.alert(tr('معلومات ناقصة'),tr('اختار الحساب البنكي للتحويل.'));return;}const sale:Sale={id:Date.now(),productId:p.id,warehouseId:activeWarehouseId,productName:p.name,customerName:c.name,qty:q,unitPrice:p.price,unitCost:p.costPrice,total:q*p.price,date:new Date().toLocaleDateString('fr-MA'),paymentMethod:salePaymentMethod,...(bankAccount?{bankAccountId:bankAccount.id}:{})};setSales(v=>[sale,...v]);setPayments(current=>[{id:sale.id,customerName:c.name,amount:sale.total,method:salePaymentMethod,date:sale.date,note:'بيع مباشر',...(bankAccount?{bankAccountId:bankAccount.id}:{})},...current]);setProducts(v=>v.map(x=>x.id===p.id?{...x,qty:x.qty-q}:x));setStockMovements(v=>[...v,{id:'sale-'+sale.id,productId:String(p.id),warehouseId:activeWarehouseId,kind:'sale',quantity:q,createdAt:new Date().toISOString(),reference:String(sale.id),note:'بيع مباشر'}]);setSaleQty('1');Alert.alert(tr('تم تسجيل البيع'),`${tr('المجموع: ')}${sale.total.toFixed(2)} DH`);};
   const addSupplier=()=>{
     if(!supplierName.trim()){Alert.alert(tr('معلومات ناقصة'),tr('دخل اسم المورد.'));return;}
     let terms;
@@ -359,10 +359,10 @@ export default function App() {
       setDocuments(current=>[convertedDocument,...current]);
       if(type==='delivery'){setProducts(result.updatedProducts as Product[]);const delivery=result.document;setStockMovements(v=>[...v,...delivery.lines.map((line,index)=>({id:'delivery-'+delivery.id+'-'+index,productId:String(line.productId),warehouseId:activeWarehouseId,kind:'sale' as const,quantity:line.qty,createdAt:new Date().toISOString(),reference:delivery.number,note:'سند خروج'}))]);}
       else if(type==='invoice'&&direct){const invoice=result.document;setProducts(current=>current.map(product=>{const quantity=directInvoiceQuantities.get(product.id)||0;return quantity?{...product,qty:product.qty-quantity}:product;}));setStockMovements(current=>[...current,...Array.from(directInvoiceQuantities.entries()).map(([productId,quantity])=>({id:'invoice-'+invoice.id+'-'+productId,productId:String(productId),warehouseId:activeWarehouseId,kind:'sale' as const,quantity,createdAt:new Date().toISOString(),reference:invoice.number,note:'فاتورة مباشرة'}))]);}
-      Alert.alert(tr('تم التحويل'),type==='invoice'?`تسجلات الفاتورة.${appliedCreditCentimes?` ${tr('رصيد سابق مستعمل:')} ${(appliedCreditCentimes/100).toFixed(2)} DH`:''}`:'تسجل سند الخروج وتحدّث المخزون.');
+      Alert.alert(tr('تم التحويل'),type==='invoice'?`${tr('تسجلات الفاتورة.')}${appliedCreditCentimes?` ${tr('رصيد سابق مستعمل:')} ${(appliedCreditCentimes/100).toFixed(2)} DH`:''}`:tr('تسجل سند الخروج وتحدّث المخزون.'));
       return true;
     }catch(error){
-      Alert.alert(tr('تعذر التحويل'),error instanceof Error?error.message:'وقع خطأ أثناء تحويل العرض.');
+      Alert.alert(tr('تعذر التحويل'),error instanceof Error?tr(error.message):tr('راجع البيانات وحاول من جديد.'));
       return false;
     }
   };
@@ -381,7 +381,7 @@ export default function App() {
         const result=applyPaymentToInvoice({type:'invoice',total:invoice.total,paidCentimes:invoice.paidCentimes,creditedCentimes:invoice.creditedCentimes,status:invoice.status},Math.round(a*100));
         paymentAllocations=[{documentId:invoice.id,amountCentimes:Math.round(a*100)}];
         setDocuments(current=>current.map(d=>d.id===invoice.id?{...d,paidCentimes:result.invoice.paidCentimes,creditedCentimes:result.invoice.creditedCentimes,status:result.invoice.status}:d));
-      }catch(error){Alert.alert(tr('تعذر تسجيل الأداء'),error instanceof Error?error.message:'راجع مبلغ الأداء.');return;}
+      }catch(error){Alert.alert(tr('تعذر تسجيل الأداء'),error instanceof Error?tr(error.message):tr('راجع مبلغ الأداء.'));return;}
     }else{
       const openInvoices=documents.filter(d=>d.type==='invoice'&&d.customerName===c.name&&Math.round(d.total*100)>(d.paidCentimes||0)+(d.creditedCentimes||0));
       const invoiceDueCentimes=openInvoices.reduce((sum,d)=>sum+Math.max(0,Math.round(d.total*100)-(d.paidCentimes||0)-(d.creditedCentimes||0)),0);
@@ -597,7 +597,7 @@ export default function App() {
               setProducts(current=>current.map(p=>({...p,qty:warehouses.reduce((sum,w)=>sum+warehouseStock(next,String(p.id),w.id),0)})));
               setStockCountInputs({});
               Alert.alert(tr('تم الجرد'),tr('تسجل الجرد بنجاح. عدد التسويات: ')+count.lines.filter(line=>line.difference!==0).length);
-            }catch(error){Alert.alert(tr('تعذر إتمام الجرد'),error instanceof Error?error.message:'راجع الكميات وحاول من جديد.');}
+            }catch(error){Alert.alert(tr('تعذر إتمام الجرد'),error instanceof Error?tr(error.message):tr('راجع الكميات وحاول من جديد.'));}
           }}><Text style={s.actionText}>{tr("تأكيد الجرد وتسجيل الفروقات")}</Text></Pressable>
         </View>
         <Text style={s.section}>{tr("سجل حركات المخزون")} ({stockMovements.filter(m=>m.warehouseId===activeWarehouseId).length})</Text>
