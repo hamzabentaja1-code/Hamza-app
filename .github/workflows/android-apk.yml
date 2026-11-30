@@ -258,7 +258,17 @@ jobs:
             curl -fsSL "https://get.maestro.mobile.dev" -o "$RUNNER_TEMP/install-maestro.sh" &&
             bash "$RUNNER_TEMP/install-maestro.sh" &&
             "$HOME/.maestro/bin/maestro" --version &&
-            "$HOME/.maestro/bin/maestro" test .maestro/smoke.yaml
+            (mkdir -p maestro-debug &&
+            "$HOME/.maestro/bin/maestro" test --debug-output maestro-debug .maestro/smoke.yaml ||
+            { adb logcat -d -v threadtime -t 3000 > maestro-debug/logcat.txt; exit 1; })
+
+      - name: Upload Maestro failure diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: HamZa-Maestro-Diagnostics
+          path: maestro-debug
+          if-no-files-found: ignore
 
   mobsf:
     name: MobSF Android security scan
