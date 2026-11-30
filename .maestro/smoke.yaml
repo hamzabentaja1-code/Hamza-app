@@ -1,9 +1,13 @@
 appId: com.hamza.app
 ---
 - launchApp:
-    clearState: false
+    clearState: true
 - assertVisible: "HamZa"
+- assertVisible: "تسيير تجاري"
+- tapOn: "AR"
 - assertVisible: "Gestion commerciale"
+- tapOn: "FR"
+- assertVisible: "تسيير تجاري"
 - assertVisible: "الرئيسية"
 - assertVisible: "المنتجات"
 - tapOn: "نقطة البيع"
