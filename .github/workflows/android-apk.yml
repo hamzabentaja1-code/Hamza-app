@@ -251,14 +251,14 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: |
-            APK="$(find dist/apk -type f -name '*.apk' | head -n 1)"
-            test -n "$APK"
-            adb install "$APK"
-            curl -Ls "https://get.maestro.mobile.dev" | bash
-            export PATH="$HOME/.maestro/bin:$PATH"
-            maestro --version
-            maestro test .maestro/smoke.yaml
+          script: >-
+            APK="$(find dist/apk -type f -name '*.apk' -print -quit)" &&
+            test -n "$APK" &&
+            adb install "$APK" &&
+            curl -fsSL "https://get.maestro.mobile.dev" -o "$RUNNER_TEMP/install-maestro.sh" &&
+            bash "$RUNNER_TEMP/install-maestro.sh" &&
+            "$HOME/.maestro/bin/maestro" --version &&
+            "$HOME/.maestro/bin/maestro" test .maestro/smoke.yaml
 
   mobsf:
     name: MobSF Android security scan
