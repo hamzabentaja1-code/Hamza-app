@@ -120,3 +120,4 @@ appId: com.hamza.app
       MODULE_ID: "module-reports"
       SCREEN_TITLE: "التقارير"
 - runFlow: flows/customer-order.yaml
+- runFlow: flows/supplier-order.yaml
