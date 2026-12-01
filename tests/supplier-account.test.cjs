@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {linkSupplierInvoice,purchaseOutstanding,recordSupplierPayment,recordSupplierOpeningPayment,supplierAccountBalances,normalizeSupplierPayments,normalizePurchasePaidAmount}=require('../.test-build/supplier-account.js');
+const {linkSupplierInvoice,parseSupplierInvoiceTotal,reconcileSupplierInvoice,supplierPurchaseTotal,purchaseOutstanding,recordSupplierPayment,recordSupplierOpeningPayment,supplierAccountBalances,normalizeSupplierPayments,normalizePurchasePaidAmount}=require('../.test-build/supplier-account.js');
 
 const purchase={id:9,supplierName:'Fournisseur',total:1000,paidAmount:200};
 test('partial supplier payments reduce only the linked purchase balance',()=>{
@@ -59,4 +59,57 @@ test('supplier invoices link a whole receipt without changing quantities or bala
   assert.throws(()=>linkSupplierInvoice(saved,{receiptId:12,number:'B',date:'2026-02-30'}));
   assert.doesNotThrow(()=>linkSupplierInvoice(saved,{receiptId:13,number:'INV-53',date:'2026-12-01'}));
   assert.throws(()=>linkSupplierInvoice(saved,{receiptId:99,number:'B',date:'2026-12-01'}));
+});
+
+test('supplier invoice totals accept local decimal formats and reject invalid precision',()=>{
+  assert.equal(parseSupplierInvoiceTotal(' 42,30 '),4230);
+  assert.equal(parseSupplierInvoiceTotal('٤٢٫٣'),4230);
+  assert.equal(parseSupplierInvoiceTotal('۴۲.۳۰'),4230);
+  assert.equal(parseSupplierInvoiceTotal('0'),0);
+  for(const value of ['', '-1', '+7', '42.005', '1e2', '1,000.00', '90071992547409.92']){
+    assert.throws(()=>parseSupplierInvoiceTotal(value));
+  }
+});
+
+test('supplier invoice discrepancies change payable balances while preserving receipt figures',()=>{
+  const receipts=[
+    {id:10,receiptGroupId:10,supplierName:'North',qty:3,unitCost:10,total:30,paidAmount:4},
+    {id:11,receiptGroupId:10,supplierName:'North',qty:2,unitCost:10,total:20,paidAmount:0},
+    {id:12,supplierName:'North',qty:1,unitCost:25,total:25,paidAmount:0},
+  ];
+  const payment=recordSupplierPayment({purchase:receipts[0],payments:[],amount:6,id:1,date:'2026-12-01',method:'نقداً'});
+  const saved=reconcileSupplierInvoice(receipts,[payment],{
+    receiptId:10,number:'INV-51',date:'2026-12-01',totalCentimes:4001,
+  });
+  assert.deepEqual(saved.map(row=>row.total),[30,20,25]);
+  assert.deepEqual(saved.map(row=>row.qty),[3,2,1]);
+  assert.deepEqual(saved.map(row=>row.unitCost),[10,10,25]);
+  assert.deepEqual(saved.map(supplierPurchaseTotal),[25.01,15,25]);
+  assert.deepEqual(saved[0].supplierInvoice,{number:'INV-51',date:'2026-12-01',totalCentimes:4001});
+  assert.deepEqual(saved[1].supplierInvoice,saved[0].supplierInvoice);
+  assert.equal(saved[2],receipts[2]);
+  assert.deepEqual(saved.map(row=>purchaseOutstanding(row,[payment])),[15.01,15,25]);
+  assert.equal(supplierAccountBalances(saved,[payment])[0].total,65.01);
+  assert.equal(supplierAccountBalances(saved,[payment])[0].outstanding,55.01);
+  assert.throws(()=>recordSupplierPayment({
+    purchase:saved[0],payments:[payment],amount:15.02,id:2,date:'2026-12-01',method:'نقداً',
+  }));
+  assert.equal(recordSupplierPayment({
+    purchase:saved[0],payments:[payment],amount:15.01,id:2,date:'2026-12-01',method:'نقداً',
+  }).amount,15.01);
+});
+
+test('invoice reconciliation protects recorded payments and legacy settled receipts',()=>{
+  const rows=[
+    {id:10,receiptGroupId:10,supplierName:'North',total:30,paidAmount:28},
+    {id:11,receiptGroupId:10,supplierName:'North',total:20},
+  ];
+  const payment={id:1,purchaseId:10,supplierName:'North',amount:2,date:'2026-12-01',method:'نقداً'};
+  const invoice={receiptId:10,number:'INV-51',date:'2026-12-01'};
+  assert.throws(()=>reconcileSupplierInvoice(rows,[payment],{...invoice,totalCentimes:4999}),/مجموع الأداءات/);
+  const saved=reconcileSupplierInvoice(rows,[payment],{...invoice,totalCentimes:5001});
+  assert.deepEqual(saved.map(supplierPurchaseTotal),[30.01,20]);
+  const relinked=linkSupplierInvoice(saved,{...invoice,number:'INV-52'});
+  assert.equal(relinked[1].supplierInvoice.totalCentimes,5001);
+  assert.deepEqual(relinked.map(supplierPurchaseTotal),[30.01,20]);
 });

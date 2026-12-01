@@ -1,0 +1,79 @@
+appId: com.hamza.app
+---
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-point-of-sale"
+      SCREEN_TITLE: "نقطة البيع"
+- tapOn:
+    id: "pos-product-search"
+- inputText: "Maestro Widget"
+- hideKeyboard
+- tapOn:
+    id: "pos-product-result"
+- assertVisible:
+    id: "pos-cart-line"
+    text: "Maestro Widget"
+- scrollUntilVisible:
+    element:
+      id: "pos-park-sale"
+    direction: DOWN
+- tapOn:
+    id: "pos-park-sale"
+- scrollUntilVisible:
+    element:
+      id: "pos-empty-cart"
+    direction: UP
+- scrollUntilVisible:
+    element:
+      id: "pos-resume-sale"
+    direction: UP
+    speed: 65
+    timeout: 45000
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "لوحة القيادة"
+    timeout: 60000
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-point-of-sale"
+      SCREEN_TITLE: "نقطة البيع"
+- tapOn:
+    id: "pos-resume-sale"
+- scrollUntilVisible:
+    element:
+      id: "pos-cart-line"
+    direction: DOWN
+- assertVisible:
+    id: "pos-cart-line"
+    text: "Maestro Widget"
+- scrollUntilVisible:
+    element:
+      id: "pos-park-sale"
+    direction: DOWN
+- tapOn:
+    id: "pos-park-sale"
+- scrollUntilVisible:
+    element:
+      id: "pos-delete-parked-sale"
+    direction: UP
+    speed: 65
+    timeout: 45000
+- tapOn:
+    id: "pos-delete-parked-sale"
+- assertVisible: "حذف البيع المعلّق؟"
+- tapOn: "حذف"
+- assertNotVisible:
+    id: "pos-resume-sale"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+    speed: 65
+    timeout: 45000
+- tapOn:
+    id: "dashboard-back"
+- assertVisible: "255.00 DH"

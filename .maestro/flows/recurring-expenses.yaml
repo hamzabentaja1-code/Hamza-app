@@ -1,0 +1,42 @@
+appId: com.hamza.app
+---
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-expenses"
+      SCREEN_TITLE: "المصاريف"
+- tapOn:
+    id: "expense-title"
+- inputText: "Maestro Rent"
+- hideKeyboard
+- tapOn:
+    id: "expense-amount"
+- inputText: "7"
+- hideKeyboard
+- tapOn:
+    id: "expense-category"
+- inputText: "Premises"
+- hideKeyboard
+- tapOn:
+    id: "expense-frequency-monthly"
+- scrollUntilVisible:
+    element:
+      id: "expense-save"
+    direction: DOWN
+- tapOn:
+    id: "expense-save"
+- scrollUntilVisible:
+    element:
+      id: "expense-record-due"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "expense-record-due"
+- tapOn: "تأكيد"
+- assertNotVisible:
+    id: "expense-record-due"
+- scrollUntilVisible:
+    element:
+      text: "سجل المصاريف.*7.00 DH"
+    direction: DOWN
+- assertVisible: "سجل المصاريف.*7.00 DH"

@@ -13,7 +13,7 @@ This project is an independent implementation of the workflows observed in YanCo
 ## Required functional modules
 
 ### Dashboard and core setup
-- [ ] Company profile, logo, address, Moroccan identifiers (ICE, RC, IF), banking details
+- [x] Company profile, logo, address, Moroccan identifiers (ICE, RC, IF), and banking details saved in app settings.
 - [ ] Users, roles, permissions, activity history
 - [ ] Arabic/French complete localization, language persistence, theme
 - [ ] Numbering series, document templates, custom fields
@@ -53,13 +53,14 @@ This project is an independent implementation of the workflows observed in YanCo
 - [ ] PDF layouts, print, share, document numbering and status tracking
 
 ### Purchases
-- [x] Multi-product supplier orders and full or partial goods receipts per line or across several products in one numbered receipt, with PDFs. Orders leave stock and balances unchanged until receipt; each line receipt posts a linked purchase, stock movement and supplier debt for the accepted quantity. Supplier invoice numbers and dates can be recorded against full or partial receipts without reposting stock or debt. Purchase RFQs, separate invoice amounts and reconciliation of invoice discrepancies remain pending.
+- [x] Multi-product supplier orders and full or partial goods receipts per line or across several products in one numbered receipt, with PDFs. Orders leave stock and balances unchanged until receipt; each line receipt posts a linked purchase, stock movement and supplier debt for the accepted quantity. Supplier invoice numbers, dates and actual totals can be reconciled against full or partial receipts. Supplier payables use the reconciled amounts, while stock quantities and receipt values stay at the original values. The financial CSV exports noncash invoice adjustments.
 - [ ] Supplier credit notes, returns, payment records
-- [ ] Supplier comparison, purchase tracking and purchase reports
+- [x] Local multi-product requests for supplier prices, comparison of recorded offers, PDF export and conversion of a selected offer into a linked supplier order.
+- [ ] Detailed purchase tracking and purchase reports
 - [ ] Link/convert purchase documents and update stock correctly
 
 ### Cash, payments and banking
-- [ ] Expenses and recurring expenses/categories
+- [x] Categorized expenses and category filters. Weekly and monthly schedules support explicit cash payment posting when due, with the schedule and payments included in local backups.
 - [x] Cash opening balance, manual cash in/out, and live balance tied to recorded cash customer/supplier payments, cash paid purchases, cash expenses and confirmed refunds; PDF/CSV cash history
 - [x] Bank account opening balances and confirmed transfers to/from the cash register; both balances and the cash ledger update together
 - [x] Import bank statement CSV files with French debit/credit headers, optional reported balance, duplicate rejection, local persistence, exact account/date/signed-amount matching with matched, unmatched, and ambiguous results, user confirmation for exact matches, and a closing-balance difference summary. Customer/supplier payments, direct and POS sales, initial purchase payments, and expenses by card or bank transfer select an account, update its balance, block bank overdrafts, and protect linked accounts from deletion.
@@ -73,7 +74,8 @@ This project is an independent implementation of the workflows observed in YanCo
 - [x] Checkout records sales, posts stock reduction and generates a PDF receipt
 - [x] Credit checkout creates an invoice receivable and records partial payments
 - [ ] Camera barcode scanning, categories and stock filters
-- [ ] Returns, parked sales and physical receipt-printer integration
+- [x] Warehouse-specific parked sales that can be resumed or deleted after restart.
+- [ ] POS return integration and physical receipt printing
 
 ### Projects and field operations
 - [ ] Installations/projects, installation requests and financial status

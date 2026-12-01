@@ -124,6 +124,14 @@ appId: com.hamza.app
     env:
       MODULE_ID: "module-reports"
       SCREEN_TITLE: "التقارير"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-supplier-price-requests"
+      SCREEN_TITLE: "طلبات الأثمان"
 - runFlow: flows/customer-order.yaml
 - runFlow: flows/supplier-order.yaml
 - runFlow: flows/supplier-multi-product.yaml
+- runFlow: flows/pos-parked-sales.yaml
+- runFlow: flows/supplier-rfq.yaml
+- runFlow: flows/recurring-expenses.yaml
