@@ -682,6 +682,15 @@ const fr: Record<string, string> = {
   "تعذر استلام الطلب": "Impossible de réceptionner la commande",
   "راجع كميات الاستلام والمنتجات.": "Vérifiez les quantités reçues et les produits.",
   "دخل كمية الاستلام لمنتج واحد على الأقل.": "Saisissez une quantité reçue pour au moins un produit.",
+  "تسجلات فاتورة المورد.": "La facture fournisseur a été enregistrée.",
+  "تعذر تسجيل فاتورة المورد": "Impossible d’enregistrer la facture fournisseur",
+  "رقم فاتورة المورد": "Numéro de facture fournisseur",
+  "تاريخ الفاتورة YYYY-MM-DD": "Date de facture AAAA-MM-JJ",
+  "حفظ فاتورة المورد": "Enregistrer la facture fournisseur",
+  "فاتورة المورد": "Facture fournisseur",
+  "دخل رقم الفاتورة وتاريخ صحيح.": "Saisissez le numéro de facture et une date valide.",
+  "سند الاستلام غير موجود.": "Bon de réception introuvable.",
+  "رقم الفاتورة مسجل عند هاد المورد.": "Ce numéro de facture est déjà enregistré pour ce fournisseur.",
 };
 
 export function translate(language: AppLanguage, value: string): string {

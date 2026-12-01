@@ -1,3 +1,5 @@
+import {isValidIsoDate} from './domain/document-conversion';
+
 export type SupplierAccountPurchase={id:number;supplierName:string;total:number;paidAmount:number};
 export type SupplierAccountPayment={id:number;purchaseId?:number;supplierName:string;amount:number;date:string;method:'نقداً'|'تحويل'|'شيك';reference?:string;bankAccountId?:string;openingBalanceAppliedCentimes?:number};
 export type SupplierAccountBalance={supplierName:string;purchaseCount:number;total:number;paid:number;openingBalanceCentimes:number;openingBalancePaidCentimes:number;outstanding:number};
@@ -72,4 +74,24 @@ export function normalizeSupplierPayments(value:unknown):SupplierAccountPayment[
       (payment.purchaseId!==undefined||payment.openingBalanceAppliedCentimes!==undefined)&&
       (payment.reference===undefined||typeof payment.reference==='string');
   });
+}
+
+
+export type SupplierInvoiceReference={number:string;date:string};
+type InvoiceReceipt={id:number;receiptGroupId?:number;supplierName:string;supplierInvoice?:SupplierInvoiceReference};
+
+export function linkSupplierInvoice<T extends InvoiceReceipt>(
+  purchases:readonly T[],
+  input:SupplierInvoiceReference & {receiptId:number},
+):T[]{
+  const number=input.number.trim();
+  const date=input.date.trim();
+  if(!number||!isValidIsoDate(date))throw new Error('دخل رقم الفاتورة وتاريخ صحيح.');
+  const receiptKey=(row:T)=>row.receiptGroupId??row.id;
+  const receipt=purchases.find(row=>receiptKey(row)===input.receiptId);
+  if(!receipt)throw new Error('سند الاستلام غير موجود.');
+  const duplicate=purchases.some(row=>receiptKey(row)!==input.receiptId&&row.supplierName===receipt.supplierName&&
+    row.supplierInvoice?.number.toLowerCase()===number.toLowerCase());
+  if(duplicate)throw new Error('رقم الفاتورة مسجل عند هاد المورد.');
+  return purchases.map(row=>receiptKey(row)===input.receiptId?{...row,supplierInvoice:{number,date}}:row);
 }

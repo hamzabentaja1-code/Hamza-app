@@ -89,6 +89,25 @@ appId: com.hamza.app
     id: "grouped-receipt-pdf"
 - assertNotVisible:
     id: "grouped-receipt-open"
+- tapOn:
+    id: "grouped-supplier-invoice-open"
+- tapOn:
+    id: "supplier-invoice-number"
+- inputText: "INV-53"
+- hideKeyboard
+- tapOn:
+    id: "supplier-invoice-date"
+- inputText: "2026-12-01"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "supplier-invoice-save"
+    direction: DOWN
+- tapOn:
+    id: "supplier-invoice-save"
+- assertVisible: "تسجلات فاتورة المورد."
+- tapOn: "OK"
+- assertVisible: ".*INV-53.*"
 - scrollUntilVisible:
     element:
       id: "dashboard-back"
