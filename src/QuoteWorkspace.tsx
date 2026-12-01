@@ -20,8 +20,9 @@ type Props = {
   customerCredits?:Record<string,number>;
   quotes:QuoteRecord[];
   onSave:(quote:QuoteRecord)=>void;
-  initialMode?:'quote'|'invoice';
+  initialMode?:'quote'|'invoice'|'order';
   showHistory?:boolean;
+  onOrderSaved?:()=>void;
   onPdf:(title:string, customerName:string, lines:string[], total:number)=>void;
   onConvert:(quote:QuoteRecord,type:QuoteConversionType,direct?:boolean,applyCredit?:boolean)=>boolean;
 };
@@ -34,7 +35,7 @@ const choice={borderWidth:1,borderColor:'#393939',borderRadius:8,padding:10,marg
 const active={borderColor:gold,backgroundColor:'#302819'};
 const money=(n:number)=>(n/100).toFixed(2)+' DH';
 
-export default function QuoteWorkspace({language,products,customers,quotes,customerCredits={},onSave,onPdf,onConvert,initialMode='quote',showHistory=true}:Props) {
+export default function QuoteWorkspace({language,products,customers,quotes,customerCredits={},onSave,onPdf,onConvert,initialMode='quote',showHistory=true,onOrderSaved}:Props) {
   const tr=(value:string)=>translate(language,value);
   const [customerId,setCustomerId]=useState('');
   const [productId,setProductId]=useState('');
@@ -102,7 +103,12 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
       validUntil:initialMode==='quote'&&validity?validity:undefined,
       lines:lines.map((line,index)=>({...line,total:calculation.lines[index].lineTotalCentimes/100})),
     };
-    if(initialMode==='invoice') { if(!onConvert(record,'invoice',true,applyCustomerCredit)) return; } else onSave(record);
+    if(initialMode==='invoice') {
+      if(!onConvert(record,'invoice',true,applyCustomerCredit))return;
+    }else if(initialMode==='order'){
+      if(!onConvert(record,'order'))return;
+      onOrderSaved?.();
+    }else onSave(record);
     setLines([]);setDiscount('0');setNotes('');setValidUntil('');
     if(initialMode==='quote') Alert.alert(tr('تم حفظ عرض السعر'),tr('تقدر دابا تصدره PDF.'));
   };
@@ -112,7 +118,7 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
 
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:20}}>
     <View style={panel}>
-      <Text style={{color:gold,fontSize:19,fontWeight:'800',marginBottom:12}}>{tr(initialMode==='invoice'?'إنشاء فاتورة متعددة المنتجات':'إنشاء عرض سعر متعدد المنتجات')}</Text>
+      <Text style={{color:gold,fontSize:19,fontWeight:'800',marginBottom:12}}>{tr(initialMode==='invoice'?'إنشاء فاتورة متعددة المنتجات':initialMode==='order'?'طلب زبون جديد':'إنشاء عرض سعر متعدد المنتجات')}</Text>
       <Text style={{color:'#CCC',marginBottom:7}}>{tr('الزبون')}</Text>
       <TextInput value={customerSearch} onChangeText={setCustomerSearch} placeholder={tr('بحث عن الزبون بالاسم')} placeholderTextColor="#888" style={input}/>
       {filteredCustomers.map(c=><Pressable key={c.id} onPress={()=>setCustomerId(String(c.id))} style={[choice,customerId===String(c.id)&&active]}><Text style={{color:'#FFF',fontWeight:'700'}}>{c.name}</Text></Pressable>)}
@@ -125,7 +131,7 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
       {selectedProduct&&<TextInput value={customPrice} onChangeText={setCustomPrice} keyboardType="decimal-pad" placeholder={tr('ثمن البيع لهذا العرض (DH)')} placeholderTextColor="#888" style={input}/>}
       <View style={{flexDirection:'row',gap:8}}>
         <TextInput value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" placeholder={tr('الكمية')} placeholderTextColor="#888" style={[input,{flex:1}]}/>
-        <Pressable onPress={addLine} style={[button,{flex:1,marginTop:0}]}><Text style={{color:'#151515',fontWeight:'900'}}>{tr('+ إضافة للسطر')}</Text></Pressable>
+        <Pressable testID="document-add-line" onPress={addLine} style={[button,{flex:1,marginTop:0}]}><Text style={{color:'#151515',fontWeight:'900'}}>{tr('+ إضافة للسطر')}</Text></Pressable>
       </View>
       <Text style={{color:gold,fontWeight:'800',marginVertical:8}}>{tr('المنتجات المضافة')} ({lines.length})</Text>
       {lines.map((line,index)=><View key={index} style={{flexDirection:'row',alignItems:'center',gap:8,borderBottomWidth:1,borderColor:'#333',paddingVertical:9}}>
@@ -147,7 +153,7 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
         <Text style={{color:'#DDD',marginTop:5}}>{tr('التخفيض:')} {calculation?money(calculation.discountCentimes):'0.00 DH'}</Text>
         <Text style={{color:gold,fontSize:20,fontWeight:'900',marginTop:7}}>{tr('المجموع النهائي:')} {calculation?money(calculation.totalCentimes):'0.00 DH'}</Text>
       </View>
-      <Pressable onPress={save} style={button}><Text style={{color:'#151515',fontWeight:'900'}}>{tr(initialMode==='invoice'?'إنشاء الفاتورة':'حفظ عرض السعر')}</Text></Pressable>
+      <Pressable testID="document-save" onPress={save} style={button}><Text style={{color:'#151515',fontWeight:'900'}}>{tr(initialMode==='invoice'?'إنشاء الفاتورة':initialMode==='order'?'حفظ الطلب':'حفظ عرض السعر')}</Text></Pressable>
     </View>
     {showHistory&&<><Text style={{color:'#FFF',fontWeight:'800',fontSize:17,marginTop:18,marginBottom:10}}>{tr('عروض الأسعار السابقة')} ({quotes.length})</Text>
     {quotes.map(q=><View key={q.id} style={[panel,{marginBottom:8}]}>

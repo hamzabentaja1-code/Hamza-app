@@ -1,0 +1,83 @@
+appId: com.hamza.app
+---
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-products"
+      SCREEN_TITLE: "المنتجات"
+- tapOn:
+    id: "product-name"
+- inputText: "Maestro Widget"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "product-price"
+    direction: DOWN
+- tapOn:
+    id: "product-price"
+- inputText: "25"
+- hideKeyboard
+- tapOn:
+    id: "product-quantity"
+- inputText: "8"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "product-save"
+    direction: DOWN
+- tapOn:
+    id: "product-save"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+- tapOn:
+    id: "dashboard-back"
+
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-customers"
+      SCREEN_TITLE: "الزبناء"
+- tapOn:
+    id: "customer-name"
+- inputText: "Maestro Client"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "customer-save"
+    direction: DOWN
+- tapOn:
+    id: "customer-save"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+- tapOn:
+    id: "dashboard-back"
+
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-customer-orders"
+      SCREEN_TITLE: "طلبات الزبناء"
+- tapOn:
+    id: "new-customer-order"
+- tapOn: "Maestro Client"
+- tapOn: "Maestro Widget.*"
+- scrollUntilVisible:
+    element:
+      id: "document-add-line"
+    direction: DOWN
+- tapOn:
+    id: "document-add-line"
+- scrollUntilVisible:
+    element:
+      id: "document-save"
+    direction: DOWN
+- tapOn:
+    id: "document-save"
+- assertVisible: "تسجل طلب الزبون."
+- tapOn: "OK"
+- assertVisible: "BC-.*Maestro Client"
+- assertVisible: "25.00 DH"

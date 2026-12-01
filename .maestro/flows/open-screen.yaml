@@ -1,15 +1,10 @@
 appId: com.hamza.app
 ---
-- scrollUntilVisible:
-    element:
-      id: "${MODULE_ID}"
-    direction: DOWN
-    centerElement: true
-- tapOn:
-    id: "${MODULE_ID}"
-- assertVisible:
-    id: "screen-heading"
-    text: "${SCREEN_TITLE}"
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "${MODULE_ID}"
+      SCREEN_TITLE: "${SCREEN_TITLE}"
 - tapOn:
     id: "dashboard-back"
 - assertVisible: "لوحة القيادة"

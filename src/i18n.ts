@@ -665,6 +665,8 @@ const fr: Record<string, string> = {
   "طلب زبون": "Commande client",
   "تسجل طلب الزبون.": "La commande client a été enregistrée.",
   "تسجلات الفاتورة الأولية.": "La facture pro forma a été enregistrée.",
+  "طلب زبون جديد": "Nouvelle commande client",
+  "حفظ الطلب": "Enregistrer la commande",
 };
 
 export function translate(language: AppLanguage, value: string): string {
