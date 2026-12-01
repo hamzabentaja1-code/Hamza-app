@@ -43,7 +43,7 @@ This project is an independent implementation of the workflows observed in YanCo
 - [ ] Attachments, contacts, custom fields, price groups
 
 ### Sales documents
-- [ ] Quotes, customer orders, delivery notes, invoices, proforma invoices
+- [x] Quotes, quote-derived customer orders, delivery notes, invoices and pro forma invoices. Customer orders support PDF export and conversion to delivery or invoice using the original quote linkage. Standalone orders, partial fulfilment and order lifecycle tracking remain pending.
 - [x] Customer returns create PDF credit notes, reduce open invoice balances, carry excess credit into a later POS credit sale or quote-converted invoice, and record confirmed partial cash refunds against available unapplied credit in the return history, statement PDF and financial CSV
 - [x] Standalone multi-product invoice creation with stock validation and selected-warehouse deduction; available customer credit is applied automatically and invoice notes are included in PDF output
 - [x] Choose whether to apply available customer credit while creating a standalone invoice; payment workspace can apply credit to a selected existing invoice. Refunds require confirmation and do not move physical cash automatically

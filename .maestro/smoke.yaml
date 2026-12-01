@@ -14,11 +14,108 @@ appId: com.hamza.app
 - assertVisible: "تسيير تجاري"
 - assertVisible: "لوحة القيادة"
 - assertVisible: "الأداء التجاري"
-- scrollUntilVisible:
-    element:
-      text: "نقطة البيع"
-    direction: DOWN
-- tapOn: "نقطة البيع"
-- assertVisible: "نقطة البيع"
-- tapOn: "⌂ الرئيسية"
-- assertVisible: "HamZa"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-products"
+      SCREEN_TITLE: "المنتجات"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-point-of-sale"
+      SCREEN_TITLE: "نقطة البيع"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-customers"
+      SCREEN_TITLE: "الزبناء"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-suppliers"
+      SCREEN_TITLE: "الموردون"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-sales"
+      SCREEN_TITLE: "المبيعات"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-purchases"
+      SCREEN_TITLE: "المشتريات"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-stock"
+      SCREEN_TITLE: "المخزون"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-quotes-devis"
+      SCREEN_TITLE: "عروض الأسعار"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-direct-invoice"
+      SCREEN_TITLE: "فاتورة مباشرة"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-invoices"
+      SCREEN_TITLE: "الفواتير"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-customer-orders"
+      SCREEN_TITLE: "طلبات الزبناء"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-proforma"
+      SCREEN_TITLE: "فاتورة أولية"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-delivery-notes"
+      SCREEN_TITLE: "Bon de sortie"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-expenses"
+      SCREEN_TITLE: "المصاريف"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-projects"
+      SCREEN_TITLE: "المشاريع"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-credit-notes"
+      SCREEN_TITLE: "الإشعارات الدائنة"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-backup-restore"
+      SCREEN_TITLE: "النسخ الاحتياطي"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-settings"
+      SCREEN_TITLE: "الإعدادات"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-payments"
+      SCREEN_TITLE: "الأداءات"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-cash-register"
+      SCREEN_TITLE: "الصندوق"
+- runFlow:
+    file: flows/open-screen.yaml
+    env:
+      MODULE_ID: "module-reports"
+      SCREEN_TITLE: "التقارير"

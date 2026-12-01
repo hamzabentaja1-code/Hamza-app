@@ -17,7 +17,7 @@ export type QuoteForConversion = {
   lines?:ConversionLine[];
 };
 export type StockProduct = {id:number; qty:number};
-export type DocumentKind = 'invoice'|'delivery'|'proforma';
+export type DocumentKind = 'invoice'|'delivery'|'proforma'|'order';
 export type ConvertedDocument = {
   id:number;
   number:string;
@@ -45,7 +45,7 @@ export function isValidIsoDate(value:string):boolean {
 }
 
 /** Creates a quote-derived document and returns the stock snapshot.
- * Delivery notes post stock once; invoices and pro forma documents never change stock.
+ * Delivery notes post stock once; invoices, pro forma documents and orders never change stock.
  */
 export function convertQuote(
   quote:QuoteForConversion,
@@ -82,7 +82,7 @@ export function convertQuote(
   }];
   const document:ConvertedDocument={
     id,
-    number:(type==='invoice'?'FAC-':type==='delivery'?'BL-':'PRO-')+id,
+    number:({invoice:'FAC-',delivery:'BL-',proforma:'PRO-',order:'BC-'}[type])+id,
     type,
     customerName:quote.customerName,
     total:quote.total,
