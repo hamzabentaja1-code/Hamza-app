@@ -2,6 +2,11 @@ appId: com.hamza.app
 ---
 - launchApp:
     clearState: false
+- runFlow:
+    when:
+      visible: "Pixel Launcher isn't responding"
+    commands:
+      - tapOn: "Close app"
 - extendedWaitUntil:
     visible: "HamZa"
     timeout: 60000

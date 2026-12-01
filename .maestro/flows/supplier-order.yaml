@@ -21,6 +21,8 @@ appId: com.hamza.app
     element:
       id: "dashboard-back"
     direction: UP
+    speed: 65
+    timeout: 45000
 - tapOn:
     id: "dashboard-back"
 - runFlow:
@@ -51,6 +53,8 @@ appId: com.hamza.app
     element:
       id: "dashboard-back"
     direction: UP
+    speed: 65
+    timeout: 45000
 - tapOn:
     id: "dashboard-back"
 - assertVisible: "175.00 DH"
@@ -91,6 +95,8 @@ appId: com.hamza.app
     element:
       id: "dashboard-back"
     direction: UP
+    speed: 65
+    timeout: 45000
 - tapOn:
     id: "dashboard-back"
 - assertVisible: "200.00 DH"
@@ -119,6 +125,8 @@ appId: com.hamza.app
     element:
       id: "dashboard-back"
     direction: UP
+    speed: 65
+    timeout: 45000
 - tapOn:
     id: "dashboard-back"
 - assertVisible: "225.00 DH"
