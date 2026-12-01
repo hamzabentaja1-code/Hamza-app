@@ -1,6 +1,80 @@
 export type PosProduct = { id: string; name: string; reference?: string; barcode?: string; salePrice: number; stock?: number; trackStock?: boolean };
 export type PosLine = { productId: string; name: string; quantity: number; unitPrice: number; discount: number };
 export type PosCart = { customerId?: string; lines: PosLine[]; globalDiscount: number; paymentMethod: "cash" | "card" | "transfer" | "credit"; paidAmount: number };
+export type ParkedSale = {
+  id: number;
+  savedAt: number;
+  warehouseId: string;
+  cart: PosCart;
+  bankAccountId?: string;
+  creditPaymentMethod?: Exclude<PosCart["paymentMethod"], "credit">;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isNonNegativeNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
+const isPositiveInteger = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === "string" && value.trim().length > 0;
+
+function isPaymentMethod(value: unknown): value is PosCart["paymentMethod"] {
+  return value === "cash" || value === "card" || value === "transfer" || value === "credit";
+}
+
+function isParkableCart(value: unknown): value is PosCart {
+  if (!isRecord(value) || !Array.isArray(value.lines) || !value.lines.length ||
+      !isNonNegativeNumber(value.globalDiscount) || !isNonNegativeNumber(value.paidAmount) ||
+      !isPaymentMethod(value.paymentMethod) ||
+      (value.customerId !== undefined && !isNonEmptyString(value.customerId))) return false;
+
+  const productIds = new Set<string>();
+  let subtotal = 0;
+  for (const line of value.lines) {
+    if (!isRecord(line) || !isNonEmptyString(line.productId) || !isNonEmptyString(line.name) ||
+        !isPositiveInteger(line.quantity) || !isNonNegativeNumber(line.unitPrice) ||
+        !isNonNegativeNumber(line.discount) || line.discount > line.quantity * line.unitPrice ||
+        productIds.has(line.productId)) return false;
+    subtotal += line.quantity * line.unitPrice - line.discount;
+    if (!Number.isFinite(subtotal)) return false;
+    productIds.add(line.productId);
+  }
+  return true;
+}
+
+export function normalizeParkedSales(input: unknown): ParkedSale[] {
+  if (!Array.isArray(input)) return [];
+  const ids = new Set<number>();
+  return input.filter((sale): sale is ParkedSale => {
+    if (!isRecord(sale) || !isPositiveInteger(sale.id) || ids.has(sale.id) ||
+        !isPositiveInteger(sale.savedAt) || !Number.isFinite(new Date(sale.savedAt).getTime()) ||
+        !isNonEmptyString(sale.warehouseId) || !isParkableCart(sale.cart) ||
+        (sale.bankAccountId !== undefined && !isNonEmptyString(sale.bankAccountId)) ||
+        (sale.creditPaymentMethod !== undefined &&
+          (!isPaymentMethod(sale.creditPaymentMethod) || sale.creditPaymentMethod === "credit"))) return false;
+    ids.add(sale.id);
+    return true;
+  });
+}
+
+export function canParkPosCart(cart: PosCart): boolean {
+  return isParkableCart(cart);
+}
+
+export function saveParkedSale(
+  parkedSales: readonly ParkedSale[],
+  sale: Omit<ParkedSale, "id">,
+  activeId?: number,
+): ParkedSale[] {
+  const previous = parkedSales.find(item => item.id === activeId && item.warehouseId === sale.warehouseId);
+  let id = previous?.id ?? sale.savedAt;
+  if (!previous) {
+    const ids = new Set(parkedSales.map(item => item.id));
+    while (ids.has(id)) id++;
+  }
+  return [{...sale, id}, ...parkedSales.filter(item => item.id !== id)];
+}
 
 export function findPosProduct(products: PosProduct[], term: string): PosProduct | undefined {
   const q = term.trim().toLocaleLowerCase();

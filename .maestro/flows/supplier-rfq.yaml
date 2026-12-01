@@ -1,0 +1,82 @@
+appId: com.hamza.app
+---
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-supplier-price-requests"
+      SCREEN_TITLE: "طلبات الأثمان"
+- tapOn:
+    id: "rfq-product-search"
+- inputText: "Maestro Widget"
+- hideKeyboard
+- tapOn:
+    id: "rfq-product-[0-9]+"
+- tapOn:
+    id: "rfq-add-line"
+- tapOn:
+    id: "rfq-product-search"
+- inputText: "Maestro Box"
+- hideKeyboard
+- tapOn:
+    id: "rfq-product-[0-9]+"
+- tapOn:
+    id: "rfq-add-line"
+- assertVisible: "Maestro Widget × 1"
+- assertVisible: "Maestro Box × 1"
+- scrollUntilVisible:
+    element:
+      id: "rfq-save"
+    direction: DOWN
+- tapOn:
+    id: "rfq-save"
+- tapOn:
+    id: "rfq-supplier-search"
+- inputText: "Maestro Supplier"
+- hideKeyboard
+- tapOn:
+    id: "rfq-supplier-[0-9]+"
+- tapOn:
+    id: "rfq-unit-price-0"
+- inputText: "12.30"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "rfq-unit-price-1"
+    direction: DOWN
+- tapOn:
+    id: "rfq-unit-price-1"
+- inputText: "4.00"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "rfq-save-offer"
+    direction: DOWN
+- tapOn:
+    id: "rfq-save-offer"
+- assertVisible: "Maestro Supplier · 16.30 DH"
+- scrollUntilVisible:
+    element:
+      id: "rfq-convert"
+    direction: DOWN
+- tapOn:
+    id: "rfq-convert"
+- tapOn: "تأكيد"
+- scrollUntilVisible:
+    element:
+      id: "rfq-converted-order"
+    direction: UP
+    speed: 65
+    timeout: 45000
+- assertVisible: ".*BCF-.*"
+- assertNotVisible:
+    id: "rfq-convert"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+    speed: 65
+    timeout: 45000
+- tapOn:
+    id: "dashboard-back"
+- assertVisible: "255.00 DH"
+- assertVisible: "36.00 DH"
