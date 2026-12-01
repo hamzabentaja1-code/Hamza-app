@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {Alert,Modal,Pressable,SafeAreaView,ScrollView,StyleSheet,Text,TextInput,View} from 'react-native';
+import {Alert,Modal,Platform,Pressable,SafeAreaView,ScrollView,StatusBar,StyleSheet,Text,TextInput,View} from 'react-native';
 import {createContactInteraction,filterContactInteractions,type ContactInteraction,type ContactInteractionKind,type ContactType} from './domain/contact-history';
 import {getLayoutDirection,translate} from './i18n';
 
@@ -69,8 +69,8 @@ export default function ContactHistoryWorkspace({language,contact,entries,onAdd,
 }
 
 const style=StyleSheet.create({
-  frame:{flex:1,backgroundColor:'#151515'},
-  bar:{minHeight:80,paddingHorizontal:16,paddingTop:24,paddingBottom:8,flexDirection:'row',alignItems:'center',gap:10,justifyContent:'space-between'},
+  frame:{flex:1,backgroundColor:'#151515',paddingTop:Platform.OS==='android'?(StatusBar.currentHeight??0):0},
+  bar:{minHeight:80,paddingHorizontal:16,paddingTop:12,paddingBottom:8,flexDirection:'row',alignItems:'center',gap:10,justifyContent:'space-between'},
   content:{padding:16,gap:10},
   title:{color:'#fff',fontWeight:'700',fontSize:16,flexShrink:1},
   row:{flexDirection:'row',flexWrap:'wrap',gap:6},
