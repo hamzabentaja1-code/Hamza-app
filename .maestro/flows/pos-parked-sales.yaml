@@ -6,6 +6,18 @@ appId: com.hamza.app
       MODULE_ID: "module-point-of-sale"
       SCREEN_TITLE: "نقطة البيع"
 - tapOn:
+    id: "pos-camera-open"
+- assertVisible:
+    id: "pos-camera-close"
+- assertVisible:
+    id: "pos-camera-permission"
+- assertNotVisible:
+    id: "pos-camera-preview"
+- tapOn:
+    id: "pos-camera-close"
+- assertNotVisible:
+    id: "pos-camera-close"
+- tapOn:
     id: "pos-product-search"
 - inputText: "Maestro Widget"
 - hideKeyboard

@@ -134,4 +134,7 @@ appId: com.hamza.app
 - runFlow: flows/supplier-multi-product.yaml
 - runFlow: flows/pos-parked-sales.yaml
 - runFlow: flows/supplier-rfq.yaml
+- runFlow: flows/purchase-report.yaml
+- runFlow: flows/contact-follow-up.yaml
+- runFlow: flows/warehouse-status.yaml
 - runFlow: flows/recurring-expenses.yaml

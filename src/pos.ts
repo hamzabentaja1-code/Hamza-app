@@ -84,6 +84,20 @@ export function findPosProduct(products: PosProduct[], term: string): PosProduct
     ?? products.find(p => p.name.toLocaleLowerCase().includes(q));
 }
 
+export function findPosBarcodeProduct(products: PosProduct[], data: string, type: string): PosProduct | undefined {
+  const code = data.trim();
+  if (!code) return undefined;
+  const exact = products.filter(product => product.barcode?.trim() === code);
+  if (exact.length) return exact.length === 1 ? exact[0] : undefined;
+
+  // Some scanners report UPC-A as EAN-13 with an extra leading zero.
+  const alternate = type === "ean13" && /^0\d{12}$/.test(code) ? code.slice(1) :
+    type === "upc_a" && /^\d{12}$/.test(code) ? "0" + code : undefined;
+  if (!alternate) return undefined;
+  const compatible = products.filter(product => product.barcode?.trim() === alternate);
+  return compatible.length === 1 ? compatible[0] : undefined;
+}
+
 export function addPosLine(cart: PosCart, product: PosProduct, quantity = 1): PosCart {
   if (!Number.isFinite(quantity) || quantity <= 0) throw new Error("الكمية غير صحيحة");
   const existing = cart.lines.find(l => l.productId === product.id);

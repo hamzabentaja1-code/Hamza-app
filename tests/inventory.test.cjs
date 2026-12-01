@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   warehouseStock, inventoryValue, transferStock, validateStockIssue, validateStockDemand,
-  createStockCount, applyStockCount,
+  createStockCount, applyStockCount, normalizeWarehouses, setWarehouseActive, validateWarehouse,
 } = require('../.test-build/inventory.js');
 
 const base = [
@@ -81,16 +81,50 @@ test('a count with no differences is still recorded and cannot be replayed', () 
 });
 
 test('warehouse normalization preserves unique valid warehouses and always keeps the main warehouse', () => {
-  const { normalizeWarehouses } = require('../.test-build/inventory.js');
   const result = normalizeWarehouses([{id:'w2',name:'Depot 2',active:true},{id:'w2',name:'Duplicate',active:true},{id:'',name:'Invalid',active:true},{id:'w3',name:'Depot 3',active:false}]);
   assert.deepEqual(result.map(w=>w.id), ['main','w2','w3']);
   assert.equal(normalizeWarehouses(null)[0].id, 'main');
 });
 
 test('warehouse validation rejects missing fields and duplicate identifiers or names', () => {
-  const { validateWarehouse } = require('../.test-build/inventory.js');
   const existing = [{id:'main',name:'Main',active:true}];
   assert.match(validateWarehouse({id:'',name:''}, existing).join(' '), /اسم المخزن/);
   assert.match(validateWarehouse({id:'main',name:'Other'}, existing).join(' '), /معرف المخزن/);
   assert.match(validateWarehouse({id:'new',name:'main'}, existing).join(' '), /اسم المخزن/);
+});
+
+test('warehouse status changes preserve registry entries and historical stock movements', () => {
+  const warehouses = [{id:'w1',name:'Depot 1',active:true},{id:'w2',name:'Depot 2',active:true}];
+  const movements = transferStock({
+    id:'empty-w1',productId:'p1',fromWarehouseId:'w1',toWarehouseId:'w2',quantity:12,createdAt:'2026-01-04',
+  }, base);
+  const originalMovements = structuredClone(movements);
+  const disabled = setWarehouseActive(warehouses, 'w1', false, movements);
+  assert.deepEqual(disabled, [{...warehouses[0],active:false},warehouses[1]]);
+  assert.equal(warehouses[0].active,true);
+  assert.deepEqual(movements,originalMovements);
+  assert.deepEqual(setWarehouseActive(disabled, 'w1', false, movements),disabled);
+  assert.deepEqual(setWarehouseActive(disabled, 'w1', true, movements),warehouses);
+  assert.equal(warehouseStock(movements,'p1','w2'),12);
+});
+
+test('warehouse deactivation requires another active warehouse and zero stock for every product', () => {
+  const warehouses = [{id:'w1',name:'Depot 1',active:true},{id:'w2',name:'Depot 2',active:true}];
+  assert.throws(()=>setWarehouseActive(warehouses,'missing',false,[]),/غير موجود/);
+  assert.throws(()=>setWarehouseActive([warehouses[0]],'w1',false,[]),/مخزن نشيط واحد/);
+  assert.throws(()=>setWarehouseActive(warehouses,'w1',false,base),/فرّغ مخزون/);
+
+  const offset = [...base,{id:'other-product',productId:'p2',warehouseId:'w1',kind:'adjustment',quantity:-12,createdAt:'2026-01-04'}];
+  assert.throws(()=>setWarehouseActive(warehouses,'w1',false,offset),/فرّغ مخزون/);
+  assert.throws(()=>setWarehouseActive(warehouses,'w1',false,offset.slice(-1)),/فرّغ مخزون/);
+  assert.equal(setWarehouseActive(warehouses,'w2',false,base)[1].active,false);
+});
+
+test('warehouse restore preserves inactive main warehouse if another warehouse is active', () => {
+  const values = [
+    {id:'main',name:'Main',active:false},
+    {id:'w2',name:'Depot 2',active:true},
+  ];
+  assert.equal(normalizeWarehouses(values)[0].active,false);
+  assert.equal(normalizeWarehouses([values[0],{...values[1],active:false}])[0].active,true);
 });

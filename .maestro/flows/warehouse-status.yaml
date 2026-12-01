@@ -1,0 +1,27 @@
+appId: com.hamza.app
+---
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-stock"
+      SCREEN_TITLE: "المخزون"
+- tapOn:
+    id: "warehouse-name"
+- inputText: "Maestro Depot"
+- hideKeyboard
+- tapOn:
+    id: "warehouse-add"
+- tapOn: "OK"
+- tapOn:
+    id: "warehouse-deactivate"
+    index: 1
+- tapOn: "تأكيد"
+- assertVisible:
+    id: "warehouse-reactivate"
+- tapOn:
+    id: "warehouse-reactivate"
+- assertNotVisible:
+    id: "warehouse-reactivate"
+- tapOn:
+    id: "dashboard-back"
+- assertVisible: "لوحة القيادة"

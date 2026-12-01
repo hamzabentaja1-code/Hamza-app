@@ -1,0 +1,54 @@
+appId: com.hamza.app
+---
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-reports"
+      SCREEN_TITLE: "التقارير"
+- scrollUntilVisible:
+    element:
+      id: "purchase-report-receipt-total"
+    direction: DOWN
+    centerElement: true
+- assertVisible:
+    id: "purchase-report-receipt-total"
+    text: ".*34.00 DH"
+- assertVisible:
+    id: "purchase-report-payable-total"
+    text: ".*36.00 DH"
+- scrollUntilVisible:
+    element:
+      id: "purchase-report-supplier"
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: "purchase-report-supplier"
+- tapOn: "Maestro Supplier"
+- tapOn:
+    id: "purchase-report-from"
+- inputText: "2000-01-01"
+- hideKeyboard
+- tapOn:
+    id: "purchase-report-to"
+- inputText: "2000-12-31"
+- hideKeyboard
+- tapOn:
+    id: "purchase-report-apply"
+- scrollUntilVisible:
+    element:
+      id: "purchase-report-receipt-total"
+    direction: DOWN
+- assertVisible:
+    id: "purchase-report-receipt-total"
+    text: ".*0.00 DH"
+- assertVisible:
+    id: "purchase-report-payable-total"
+    text: ".*0.00 DH"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+    speed: 65
+    timeout: 45000
+- tapOn:
+    id: "dashboard-back"
