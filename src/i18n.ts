@@ -674,6 +674,8 @@ const fr: Record<string, string> = {
   "تسجل استلام طلب الشراء.": "La réception a été enregistrée.",
   "سند الاستلام": "Bon de réception",
   "استلام طلب الشراء": "Réceptionner la commande",
+  "الكمية أكبر من الباقي فالطلب.": "La quantité dépasse le restant de la commande.",
+  "الكمية المستلمة": "Quantité reçue",
 };
 
 export function translate(language: AppLanguage, value: string): string {

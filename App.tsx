@@ -319,16 +319,18 @@ export default function App() {
     else setSuppliers(items=>[{id:Date.now(),...value},...items]);
     setEditingSupplierId(null);setSupplierName('');setSupplierPhone('');setSupplierAddress('');setSupplierIce('');setSupplierRc('');setSupplierIf('');setSupplierCreditLimit('');setSupplierPaymentDays('');setSupplierOpeningBalance('');
   };
+  const [receivingOrderId,setReceivingOrderId]=useState<number|null>(null);
+  const [receiptQuantity,setReceiptQuantity]=useState('');
   const resetPurchaseFields=()=>{
     setPurchaseQty('1');
     setPurchaseCost('');
     setPurchasePaidNow('0');
     setPurchaseBankAccountId('');
   };
-  const addPurchase=(mode:'purchase'|'order'|'receipt',order?:SupplierOrder)=>{
+  const addPurchase=(mode:'purchase'|'order'|'receipt',order?:SupplierOrder,receivedQuantity?:number)=>{
     const p=products.find(item=>item.id===(order?.productId??Number(purchaseProduct)));
     const sup=suppliers.find(item=>item.id===(order?.supplierId??Number(purchaseSupplier)));
-    const q=order?.qty??Number(purchaseQty);
+    const q=order?(receivedQuantity??0):Number(purchaseQty);
     const cost=order?.unitCost??Number(purchaseCost.replace(',','.'));
     const total=q*cost;
     const paid=mode==='purchase'?Number(purchasePaidNow.replace(',','.')):0;
@@ -345,7 +347,14 @@ export default function App() {
       Alert.alert(tr('تسجل طلب الشراء.'));
       return;
     }
-    if(mode==='receipt'&&(!order||purchases.some(item=>item.supplierOrderId===order.id)))return;
+    if(mode==='receipt'){
+      if(!order)return;
+      const received=purchases.reduce((sum,item)=>item.supplierOrderId===order.id?sum+item.qty:sum,0);
+      if(q>order.qty-received){
+        Alert.alert(tr('الكمية أكبر من الباقي فالطلب.'));
+        return;
+      }
+    }
     const currentDueCentimes=Math.round((supplierBalances.find(row=>row.supplierName===sup.name)?.outstanding||0)*100);
     if(!canExtendCredit({creditLimitCentimes:sup.creditLimitCentimes},currentDueCentimes,Math.round((total-paid)*100))){
       Alert.alert(tr('تجاوز سقف الدين'),tr('هاد الشراء غادي يفوت سقف الدين المحدد للمورد.'));
@@ -374,7 +383,8 @@ export default function App() {
       quantity:q,unitCost:cost,createdAt:new Date().toISOString(),
       reference:order?'BR-'+item.id:String(item.id),note:'شراء من المورد '+sup.name,
     }]);
-    if(!order)resetPurchaseFields();
+    if(order){setReceivingOrderId(null);setReceiptQuantity('');}
+    else resetPurchaseFields();
     Alert.alert(tr(order?'تسجل استلام طلب الشراء.':'تم تسجيل الشراء'),
       `${tr('المجموع')}: ${item.total.toFixed(2)} DH • ${tr('الباقي للمورد')}: ${(item.total-paid).toFixed(2)} DH`);
   };
@@ -558,6 +568,8 @@ export default function App() {
     setScreen(s);
     setSearch('');
     setCreatingOrder(false);
+    setReceivingOrderId(null);
+    setReceiptQuantity('');
     screenScrollRef.current?.scrollTo({y:0,animated:false});
   };
   const productImageDistance=new Map(imageSearchMatches.map(match=>[match.id,match.distance]));
@@ -711,7 +723,9 @@ export default function App() {
       {supplierOrders.length>0&&<View style={s.panel}>
         <Text style={s.panelTitle}>{tr('طلبات الموردين')}</Text>
         {supplierOrders.map(order=>{
-          const receipt=purchases.find(item=>item.supplierOrderId===order.id);
+          const receipts=purchases.filter(item=>item.supplierOrderId===order.id);
+          const received=receipts.reduce((sum,item)=>sum+item.qty,0);
+          const remaining=Math.max(0,order.qty-received);
           const supplier=suppliers.find(item=>item.id===order.supplierId);
           const warehouse=warehouses.find(item=>item.id===activeWarehouseId);
           return <View key={order.id} style={s.choice}>
@@ -721,17 +735,28 @@ export default function App() {
               ['BCF-'+order.id,order.productName+' × '+order.qty],order.qty*order.unitCost)}>
               <Text style={s.gold}>PDF</Text>
             </Pressable>
-            {receipt?<Pressable testID="supplier-order-received" onPress={()=>exportPdf(tr('سند الاستلام'),receipt.supplierName,
+            <Text testID="supplier-order-progress" style={s.itemSub}>
+              {tr('الكمية المستلمة')} {received}/{order.qty} · {tr('باقي')} {remaining}
+            </Text>
+            {receipts.map(receipt=><Pressable key={receipt.id} testID="supplier-order-received" onPress={()=>exportPdf(tr('سند الاستلام'),receipt.supplierName,
               ['BR-'+receipt.id,'BCF-'+order.id,receipt.productName+' × '+receipt.qty],receipt.total)}>
               <Text style={s.gold}>{tr('سند الاستلام')} · BR-{receipt.id} · PDF</Text>
-            </Pressable>:
-              <Pressable testID="supplier-order-receive" style={s.action} onPress={()=>Alert.alert(
-                tr('استلام طلب الشراء'),warehouse?.name||activeWarehouseId,[
-                  {text:tr('إلغاء'),style:'cancel'},
-                  {text:tr('تأكيد'),onPress:()=>addPurchase('receipt',order)},
-                ])}>
+            </Pressable>)}
+            {remaining>0&&(
+              receivingOrderId===order.id?<View>
+                <Text style={s.itemSub}>{warehouse?.name||activeWarehouseId}</Text>
+                <TextInput testID="supplier-receipt-quantity" value={receiptQuantity} onChangeText={setReceiptQuantity}
+                  accessibilityLabel={tr('الكمية المستلمة')} keyboardType="number-pad" style={s.input}/>
+                <Pressable testID="supplier-receipt-confirm" style={s.action}
+                  onPress={()=>addPurchase('receipt',order,Number(receiptQuantity))}>
+                  <Text style={s.actionText}>{tr('تأكيد')}</Text>
+                </Pressable>
+                <Pressable style={s.choice} onPress={()=>setReceivingOrderId(null)}><Text style={s.gold}>{tr('إلغاء')}</Text></Pressable>
+              </View>:<Pressable testID="supplier-order-receive" style={s.action}
+                onPress={()=>{setReceivingOrderId(order.id);setReceiptQuantity(String(remaining));}}>
                 <Text style={s.actionText}>{tr('استلام طلب الشراء')}</Text>
-              </Pressable>}
+              </Pressable>
+            )}
           </View>;
         })}
       </View>}<Text style={s.section}>{tr('سجل المشتريات')} ({purchases.length})</Text>{(selectedSupplierPaymentPurchase||selectedSupplierOpening)&&<View style={[s.panel,{marginBottom:12}]}><Text style={s.panelTitle}>{tr('أداء المورد')} • {selectedSupplierOpening?.name||selectedSupplierPaymentPurchase?.supplierName}</Text><Text style={s.panelText}>{tr('الدين المتبقي:')} {selectedSupplierOpening?Math.max(0,((selectedSupplierOpening.openingBalanceCentimes||0)-(supplierBalances.find(row=>row.supplierName===selectedSupplierOpening.name)?.openingBalancePaidCentimes||0))/100).toFixed(2):outstandingForPurchase(selectedSupplierPaymentPurchase!).toFixed(2)} DH</Text><TextInput value={supplierPaymentAmount} onChangeText={setSupplierPaymentAmount} keyboardType="decimal-pad" placeholder={tr('مبلغ الأداء DH')} placeholderTextColor="#888" style={s.input}/><View style={s.row}>{(['نقداً','تحويل','شيك'] as const).map(method=><Pressable key={method} onPress={()=>setSupplierPaymentMethod(method)} style={[s.choice,{flex:1},supplierPaymentMethod===method&&s.choiceActive]}><Text style={s.itemTitle}>{tr(method)}</Text></Pressable>)}</View>{supplierPaymentMethod==='شيك'&&<TextInput value={supplierPaymentReference} onChangeText={setSupplierPaymentReference} placeholder={tr('مرجع الشيك')} placeholderTextColor="#888" style={s.input}/>}{supplierPaymentMethod==='تحويل'&&<View><Text style={s.fieldLabel}>{tr('الحساب البنكي')}</Text>{bankAccounts.map(account=><Pressable key={account.id} onPress={()=>setSupplierPaymentBankAccountId(account.id)} style={[s.choice,supplierPaymentBankAccountId===account.id&&s.choiceActive]}><Text style={s.itemTitle}>{account.name} • {(calculateBankBalance(account,bankTransfers,payments,supplierPayments,bankOutflows)/100).toFixed(2)} DH</Text></Pressable>)}</View>}<View style={s.row}><Pressable style={[s.action,{flex:1}]} onPress={addSupplierPayment}><Text style={s.actionText}>{tr('تأكيد الأداء')}</Text></Pressable><Pressable style={[s.choice,{marginTop:3}]} onPress={()=>{setSupplierPaymentPurchaseId(null);setSupplierPaymentOpeningSupplierId(null);}}><Text style={s.gold}>{tr('إلغاء')}</Text></Pressable></View></View>}{purchases.map(x=>{const due=outstandingForPurchase(x);return <View key={x.id} style={s.listItem}><View style={{flex:1}}><Text style={s.itemTitle}>{x.productName} × {x.qty}</Text><Text style={s.itemSub}>{x.supplierName} • {x.date} • {tr('المتبقي:')} {due.toFixed(2)} DH</Text><Text style={s.itemSub}>{tr('المدفوع:')} {(x.total-due).toFixed(2)} DH</Text>{dueDateForPurchase(x)&&<Text style={s.itemSub}>{tr('تاريخ الاستحقاق')}: {dueDateForPurchase(x)}</Text>}{supplierPayments.filter(payment=>payment.purchaseId===x.id).map(payment=><Text key={payment.id} style={s.itemSub}>{tr('دفعة:')} {payment.amount.toFixed(2)} DH • {payment.date} • {tr(payment.method)}{payment.reference?' • '+payment.reference:''}</Text>)}</View><Text style={s.itemPrice}>{x.total.toFixed(2)} DH</Text>{due>0&&<Pressable onPress={()=>{setSupplierPaymentPurchaseId(x.id);setSupplierPaymentOpeningSupplierId(null);setSupplierPaymentAmount(due.toFixed(2));setSupplierPaymentReference('');}}><Text style={s.gold}>{tr('أداء')}</Text></Pressable>}<Pressable onPress={()=>exportPdf('Bon d’achat',x.supplierName,[`${x.productName} × ${x.qty} — ${x.unitCost.toFixed(2)} DH / unité`,tr('المدفوع:')+' '+(x.total-due).toFixed(2)+' DH',tr('الدين المتبقي:')+' '+due.toFixed(2)+' DH'],x.total)}><Text style={s.gold}>PDF</Text></Pressable></View>})}</>

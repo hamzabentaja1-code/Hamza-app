@@ -66,11 +66,53 @@ appId: com.hamza.app
     centerElement: true
 - tapOn:
     id: "supplier-order-receive"
-- tapOn: "تأكيد"
+- tapOn:
+    id: "supplier-receipt-quantity"
+- eraseText
+- inputText: "3"
+- hideKeyboard
+- tapOn:
+    id: "supplier-receipt-confirm"
+- assertVisible: "الكمية أكبر من الباقي فالطلب."
+- tapOn: "OK"
+- tapOn:
+    id: "supplier-receipt-quantity"
+- eraseText
+- inputText: "1"
+- hideKeyboard
+- tapOn:
+    id: "supplier-receipt-confirm"
 - assertVisible: "تسجل استلام طلب الشراء."
 - tapOn: "OK"
 - assertVisible:
-    id: "supplier-order-received"
+    id: "supplier-order-progress"
+    text: ".*1/2.*"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+- tapOn:
+    id: "dashboard-back"
+- assertVisible: "200.00 DH"
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-purchases"
+      SCREEN_TITLE: "المشتريات"
+- scrollUntilVisible:
+    element:
+      id: "supplier-order-receive"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "supplier-order-receive"
+- tapOn:
+    id: "supplier-receipt-confirm"
+- assertVisible: "تسجل استلام طلب الشراء."
+- tapOn: "OK"
+- assertVisible:
+    id: "supplier-order-progress"
+    text: ".*2/2.*"
 - assertNotVisible:
     id: "supplier-order-receive"
 - scrollUntilVisible:
