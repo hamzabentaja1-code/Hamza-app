@@ -1,6 +1,6 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {purchaseOutstanding,recordSupplierPayment,recordSupplierOpeningPayment,supplierAccountBalances,normalizeSupplierPayments,normalizePurchasePaidAmount}=require('../.test-build/supplier-account.js');
+const {linkSupplierInvoice,purchaseOutstanding,recordSupplierPayment,recordSupplierOpeningPayment,supplierAccountBalances,normalizeSupplierPayments,normalizePurchasePaidAmount}=require('../.test-build/supplier-account.js');
 
 const purchase={id:9,supplierName:'Fournisseur',total:1000,paidAmount:200};
 test('partial supplier payments reduce only the linked purchase balance',()=>{
@@ -40,4 +40,23 @@ test('supplier opening balances remain separate from purchases and accept partia
 test('supplier opening payment rejects overpayment and invalid cheque details',()=>{
   assert.throws(()=>recordSupplierOpeningPayment({supplierName:'Supplier B',remainingCentimes:1000,amount:11,id:8,date:'today',method:'نقداً'}),/أكبر من الدين/);
   assert.throws(()=>recordSupplierOpeningPayment({supplierName:'Supplier B',remainingCentimes:1000,amount:5,id:9,date:'today',method:'شيك'}),/مرجع الشيك/);
+});
+
+
+test('supplier invoices link a whole receipt without changing quantities or balances',()=>{
+  const receipts=[
+    {id:10,receiptGroupId:10,supplierName:'North',qty:2,total:30,paidAmount:4},
+    {id:11,receiptGroupId:10,supplierName:'North',qty:1,total:20,paidAmount:0},
+    {id:12,supplierName:'North',qty:1,total:25,paidAmount:0},
+    {id:13,supplierName:'South',qty:1,total:5,paidAmount:0},
+  ];
+  const saved=linkSupplierInvoice(receipts,{receiptId:10,number:' INV-53 ',date:'2026-12-01'});
+  assert.deepEqual(saved[0],{...receipts[0],supplierInvoice:{number:'INV-53',date:'2026-12-01'}});
+  assert.deepEqual(saved[1],{...receipts[1],supplierInvoice:saved[0].supplierInvoice});
+  assert.equal(saved[2],receipts[2]);
+  assert.deepEqual(saved.map(row=>purchaseOutstanding(row,[])),receipts.map(row=>purchaseOutstanding(row,[])));
+  assert.throws(()=>linkSupplierInvoice(saved,{receiptId:12,number:'inv-53',date:'2026-12-01'}));
+  assert.throws(()=>linkSupplierInvoice(saved,{receiptId:12,number:'B',date:'2026-02-30'}));
+  assert.doesNotThrow(()=>linkSupplierInvoice(saved,{receiptId:13,number:'INV-53',date:'2026-12-01'}));
+  assert.throws(()=>linkSupplierInvoice(saved,{receiptId:99,number:'B',date:'2026-12-01'}));
 });

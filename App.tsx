@@ -27,7 +27,7 @@ import {buildCsv, CsvCell} from './src/domain/csv-export';
 import {calculateProfitLoss} from './src/domain/profit-loss';
 import {BUSINESS_LEDGER_HEADERS,buildBusinessLedgerRows} from './src/domain/business-ledger';
 import {filterByDateRange,validateDateRange} from './src/report-filters';
-import {normalizePurchasePaidAmount,normalizeSupplierPayments,purchaseOutstanding,recordSupplierPayment,recordSupplierOpeningPayment,supplierAccountBalances,SupplierAccountPayment} from './src/supplier-account';
+import {normalizePurchasePaidAmount,linkSupplierInvoice,type SupplierInvoiceReference,normalizeSupplierPayments,purchaseOutstanding,recordSupplierPayment,recordSupplierOpeningPayment,supplierAccountBalances,SupplierAccountPayment} from './src/supplier-account';
 import {calculateDueDate,isPastDue} from './src/domain/due-dates';
 import {canDeleteCustomer,canDeleteSupplier} from './src/domain/contact-deletion';
 import {buildCashRegisterRows,calculateCashBalance,EMPTY_CASH_ACCOUNT,normalizeCashAccount,recordManualCashEntry,setCashOpeningBalance,CashAccount} from './src/domain/cash-register';
@@ -56,7 +56,7 @@ type Sale = {id:number; productId?:number; warehouseId?:string; documentId?:numb
 type SupplierOrderLine = {productId:number; productName:string; qty:number; unitCost:number};
 type SupplierOrder = {id:number; supplierId:number; date:string} & (SupplierOrderLine | {lines:SupplierOrderLine[]});
 const supplierOrderLines=(order:SupplierOrder)=>'lines' in order?order.lines:[order];
-type Purchase = {id:number; supplierOrderId?:number; supplierOrderProductId?:number; productName:string; supplierName:string; qty:number; unitCost:number; total:number; paidAmount?:number; paymentMethod?:string;bankAccountId?:string; date:string;paymentDelayDays?:number};
+type Purchase = {id:number; supplierInvoice?:SupplierInvoiceReference; supplierOrderId?:number; supplierOrderProductId?:number; receiptGroupId?:number; productName:string; supplierName:string; qty:number; unitCost:number; total:number; paidAmount?:number; paymentMethod?:string;bankAccountId?:string; date:string;paymentDelayDays?:number};
 type Expense = {id:number; title:string; amount:number; date:string; projectId?:number; paymentMethod?:string;bankAccountId?:string};
 type Supplier = {id:number; name:string; phone?:string; address?:string; ice?:string; rc?:string; ifNumber?:string; creditLimitCentimes?:number; paymentDelayDays?:number; openingBalanceCentimes?:number};
 type Quote = QuoteRecord;
@@ -324,6 +324,12 @@ export default function App() {
   const [receivingLine,setReceivingLine]=useState<{orderId:number; productId:number}|null>(null);
   const [supplierOrderDraft,setSupplierOrderDraft]=useState<SupplierOrderLine[]>([]);
   const [receiptQuantity,setReceiptQuantity]=useState('');
+  const [batchReceipt,setBatchReceipt]=useState<{orderId:number; quantities:Record<number,string>}|null>(null);
+  const receiptsForOrderLine=(order:SupplierOrder,productId:number)=>
+    purchases.filter(item=>item.supplierOrderId===order.id&&
+      (item.supplierOrderProductId??supplierOrderLines(order)[0]?.productId)===productId);
+  const remainingOrderQuantity=(order:SupplierOrder,line:SupplierOrderLine)=>Math.max(0,
+    line.qty-receiptsForOrderLine(order,line.productId).reduce((sum,item)=>sum+item.qty,0));
   const resetPurchaseFields=()=>{
     setPurchaseQty('1');
     setPurchaseCost('');
@@ -373,6 +379,7 @@ export default function App() {
     resetPurchaseFields();
     Alert.alert(tr('تسجل طلب الشراء.'));
   };
+  const nextPurchaseId=(now:number)=>purchases.reduce((next,item)=>Math.max(next,item.id+1),now);
   const addPurchase=(mode:'purchase'|'receipt',order?:SupplierOrder,line?:SupplierOrderLine,receivedQuantity?:number)=>{
     const p=products.find(item=>item.id===(line?.productId??Number(purchaseProduct)));
     const sup=suppliers.find(item=>item.id===(order?.supplierId??Number(purchaseSupplier)));
@@ -413,7 +420,7 @@ export default function App() {
       return;
     }
     const item:Purchase={
-      id:Date.now(),productName:p.name,supplierName:sup.name,qty:q,unitCost:cost,total,
+      id:nextPurchaseId(Date.now()),productName:p.name,supplierName:sup.name,qty:q,unitCost:cost,total,
       paidAmount:paid,paymentMethod,date,paymentDelayDays:sup.paymentDelayDays,bankAccountId:bank?.id,
       supplierOrderId:order?.id,supplierOrderProductId:line?.productId,
     };
@@ -428,6 +435,80 @@ export default function App() {
     else resetPurchaseFields();
     Alert.alert(tr(order?'تسجل استلام طلب الشراء.':'تم تسجيل الشراء'),
       `${tr('المجموع')}: ${item.total.toFixed(2)} DH • ${tr('الباقي للمورد')}: ${(item.total-paid).toFixed(2)} DH`);
+  };
+  const receiveSupplierBatch=(order:SupplierOrder)=>{
+    if(batchReceipt?.orderId!==order.id)return;
+    const supplier=suppliers.find(item=>item.id===order.supplierId);
+    const selected=supplierOrderLines(order).map(line=>({
+      line, qty:Number(batchReceipt.quantities[line.productId]??0),
+    }));
+    if(!supplier||selected.some(({line,qty})=>!Number.isSafeInteger(qty)||qty<0||
+      qty>remainingOrderQuantity(order,line)||(qty>0&&!products.some(product=>product.id===line.productId)))){
+      Alert.alert(tr('تعذر استلام الطلب'),tr('راجع كميات الاستلام والمنتجات.'));
+      return;
+    }
+    const lines=selected.filter(item=>item.qty>0);
+    if(!lines.length){Alert.alert(tr('تعذر استلام الطلب'),tr('دخل كمية الاستلام لمنتج واحد على الأقل.'));return;}
+    const totalCentimes=lines.reduce((sum,{line,qty})=>sum+Math.round(line.unitCost*qty*100),0);
+    const currentDueCentimes=Math.round((supplierBalances.find(row=>row.supplierName===supplier.name)?.outstanding||0)*100);
+    if(!canExtendCredit({creditLimitCentimes:supplier.creditLimitCentimes},currentDueCentimes,totalCentimes)){
+      Alert.alert(tr('تجاوز سقف الدين'),tr('هاد الشراء غادي يفوت سقف الدين المحدد للمورد.'));
+      return;
+    }
+    const now=new Date();
+    const groupId=nextPurchaseId(now.getTime());
+    const receivedPurchases:Purchase[]=lines.map(({line,qty},index)=>({
+      id:groupId+index,supplierOrderId:order.id,supplierOrderProductId:line.productId,receiptGroupId:groupId,
+      productName:products.find(item=>item.id===line.productId)?.name||line.productName,
+      supplierName:supplier.name,qty,unitCost:line.unitCost,total:Math.round(qty*line.unitCost*100)/100,
+      paidAmount:0,paymentMethod:'نقداً',date:now.toLocaleDateString('fr-MA'),paymentDelayDays:supplier.paymentDelayDays,
+    }));
+    const quantities=new Map(lines.map(({line,qty})=>[line.productId,qty]));
+    setPurchases(current=>[...receivedPurchases,...current]);
+    setProducts(current=>current.map(product=>{
+      const quantity=quantities.get(product.id);
+      return quantity?{...product,qty:product.qty+quantity}:product;
+    }));
+    setStockMovements(current=>[...current,...receivedPurchases.map(item=>({
+      id:'purchase-'+item.id,productId:String(item.supplierOrderProductId),warehouseId:activeWarehouseId,
+      kind:'purchase' as const,quantity:item.qty,unitCost:item.unitCost,createdAt:now.toISOString(),
+      reference:'BR-'+groupId,note:'شراء من المورد '+supplier.name,
+    }))]);
+    setBatchReceipt(null);
+    Alert.alert(tr('تسجل استلام طلب الشراء.'),'BR-'+groupId);
+  };
+  const [supplierInvoiceDraft,setSupplierInvoiceDraft]=useState<{receiptId:number;number:string;date:string}|null>(null);
+  const saveSupplierInvoice=()=>{
+    if(!supplierInvoiceDraft)return;
+    try{
+      const next=linkSupplierInvoice(purchases,supplierInvoiceDraft);
+      setPurchases(next);
+      setSupplierInvoiceDraft(null);
+      Alert.alert(tr('تسجلات فاتورة المورد.'));
+    }catch(error){
+      Alert.alert(tr('تعذر تسجيل فاتورة المورد'),error instanceof Error?tr(error.message):tr('راجع المعلومات.'));
+    }
+  };
+  const supplierInvoiceFields=(receipt:Purchase)=>{
+    const receiptId=receipt.receiptGroupId??receipt.id;
+    const invoice=receipt.supplierInvoice;
+    const draft=supplierInvoiceDraft;
+    if(draft?.receiptId===receiptId)return <View style={s.choice}>
+      <TextInput testID="supplier-invoice-number" value={draft.number} style={s.input}
+        placeholder={tr('رقم فاتورة المورد')} placeholderTextColor="#888"
+        onChangeText={number=>setSupplierInvoiceDraft({...draft,number})}/>
+      <TextInput testID="supplier-invoice-date" value={draft.date} style={s.input}
+        placeholder={tr('تاريخ الفاتورة YYYY-MM-DD')} placeholderTextColor="#888"
+        onChangeText={date=>setSupplierInvoiceDraft({...draft,date})}/>
+      <Pressable testID="supplier-invoice-save" style={s.action} onPress={saveSupplierInvoice}>
+        <Text style={s.actionText}>{tr('حفظ فاتورة المورد')}</Text>
+      </Pressable>
+      <Pressable style={s.choice} onPress={()=>setSupplierInvoiceDraft(null)}><Text style={s.gold}>{tr('إلغاء')}</Text></Pressable>
+    </View>;
+    return <Pressable testID={receipt.receiptGroupId===undefined?'supplier-invoice-open':'grouped-supplier-invoice-open'} style={s.choice}
+      onPress={()=>setSupplierInvoiceDraft({receiptId,number:invoice?.number||'',date:invoice?.date||''})}>
+      <Text style={s.gold}>{tr('فاتورة المورد')}{invoice?' · '+invoice.number+' · '+invoice.date:''}</Text>
+    </Pressable>;
   };
   const addSupplierPayment=()=>{const purchase=purchases.find(item=>item.id===supplierPaymentPurchaseId);const openingSupplier=suppliers.find(item=>item.id===supplierPaymentOpeningSupplierId);const amount=Number(supplierPaymentAmount.replace(',','.'));try{if(supplierPaymentMethod==='تحويل'){const bank=bankAccounts.find(item=>item.id===supplierPaymentBankAccountId);if(!bank)throw new Error('اختار الحساب البنكي للتحويل.');if(Math.round(amount*100)>calculateBankBalance(bank,bankTransfers,payments,supplierPayments,bankOutflows))throw new Error('المبلغ أكبر من رصيد الحساب البنكي المتوفر.');}let item:SupplierAccountPayment;if(openingSupplier){const balance=supplierBalances.find(row=>row.supplierName===openingSupplier.name);const remaining=Math.max(0,(openingSupplier.openingBalanceCentimes||0)-(balance?.openingBalancePaidCentimes||0));item=recordSupplierOpeningPayment({supplierName:openingSupplier.name,remainingCentimes:remaining,amount,id:Date.now(),date:new Date().toLocaleDateString('fr-MA'),method:supplierPaymentMethod,reference:supplierPaymentReference,bankAccountId:supplierPaymentBankAccountId});}else{if(!purchase)throw new Error('اختار عملية شراء.');item=recordSupplierPayment({purchase:{id:purchase.id,supplierName:purchase.supplierName,total:purchase.total,paidAmount:normalizePurchasePaidAmount(purchase.total,purchase.paidAmount)},payments:supplierPayments,amount,id:Date.now(),date:new Date().toLocaleDateString('fr-MA'),method:supplierPaymentMethod,reference:supplierPaymentReference,bankAccountId:supplierPaymentBankAccountId});}setSupplierPayments(current=>[item,...current]);setSupplierPaymentPurchaseId(null);setSupplierPaymentOpeningSupplierId(null);setSupplierPaymentAmount('');setSupplierPaymentReference('');setSupplierPaymentBankAccountId('');Alert.alert(tr('تم تسجيل أداء المورد'),`${item.amount.toFixed(2)} DH`);}catch(error){Alert.alert(tr('تعذر تسجيل الأداء'),error instanceof Error?tr(error.message):tr('راجع البيانات وحاول من جديد.'));}};
   const addExpense=()=>{const a=Number(expenseAmount.replace(',','.'));if(!expenseTitle.trim()||!Number.isFinite(a)||a<=0){Alert.alert(tr('معلومات ناقصة'),tr('دخل وصف المصروف ومبلغ صحيح.'));return;}const usesBank=expensePaymentMethod==='بطاقة'||expensePaymentMethod==='تحويل';const bank=usesBank?bankAccounts.find(item=>item.id===expenseBankAccountId):undefined;if(usesBank&&!bank){Alert.alert(tr('معلومات ناقصة'),tr('اختار الحساب البنكي للتحويل.'));return;}if(bank&&Math.round(a*100)>calculateBankBalance(bank,bankTransfers,payments,supplierPayments,bankOutflows)){Alert.alert(tr('تعذر تسجيل المصروف'),tr('المبلغ أكبر من رصيد الحساب البنكي المتوفر.'));return;}setExpenses(v=>[{id:Date.now(),title:expenseTitle.trim(),amount:a,paymentMethod:expensePaymentMethod,date:new Date().toLocaleDateString('fr-MA'),...(bank?{bankAccountId:bank.id}:{})},...v]);setExpenseTitle('');setExpenseAmount('');setExpenseBankAccountId('');};
@@ -611,6 +692,8 @@ export default function App() {
     setCreatingOrder(false);
     setReceivingLine(null);
     setReceiptQuantity('');
+    setBatchReceipt(null);
+    setSupplierInvoiceDraft(null);
     screenScrollRef.current?.scrollTo({y:0,animated:false});
   };
   const productImageDistance=new Map(imageSearchMatches.map(match=>[match.id,match.distance]));
@@ -620,9 +703,11 @@ export default function App() {
   const screenDocuments=documents.filter(document=>document.type===documentType);
   const isDashboard=screen==='الرئيسية';
   if(!loaded)return <SafeAreaView style={s.safe}><StatusBar style="light"/><ActivityIndicator color={GOLD} style={{flex:1}}/></SafeAreaView>;
-  return <SafeAreaView style={[s.safe,isDashboard&&dashboard.background,{direction:getLayoutDirection(language)}]}><StatusBar style={isDashboard?'dark':'light'}/><View style={[s.header,isDashboard&&dashboard.header]}><View><Text style={[s.brand,isDashboard&&dashboard.brand]}>HamZa</Text><Text style={[s.sub,isDashboard&&dashboard.caption]}>{language==='FR'?'Gestion commerciale':'تسيير تجاري'}</Text></View><Pressable testID="language-toggle" onPress={()=>setLanguage(language==='AR'?'FR':'AR')} style={[s.lang,isDashboard&&dashboard.language]}><Text style={[s.gold,isDashboard&&dashboard.accent]}>{language}</Text></Pressable></View>
+  return <SafeAreaView style={[s.safe,isDashboard&&dashboard.background,{direction:getLayoutDirection(language)}]}><StatusBar style={isDashboard?'dark':'light'}/><View style={[s.header,isDashboard&&dashboard.header]}><View><Text style={[s.brand,isDashboard&&dashboard.brand]}>HamZa</Text><Text style={[s.sub,isDashboard&&dashboard.caption]}>{language==='FR'?'Gestion commerciale':'تسيير تجاري'}</Text></View>{screen==='المشتريات'&&<Pressable testID="dashboard-back" style={s.lang} onPress={()=>go('الرئيسية')}>
+      <Text style={s.gold}>{tr('⌂ الرئيسية')}</Text>
+    </Pressable>}<Pressable testID="language-toggle" onPress={()=>setLanguage(language==='AR'?'FR':'AR')} style={[s.lang,isDashboard&&dashboard.language]}><Text style={[s.gold,isDashboard&&dashboard.accent]}>{language}</Text></Pressable></View>
     <ScrollView ref={screenScrollRef} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-      {!storageReady&&<View style={s.note}><Text style={s.panelText}>{tr('الحفظ متوقف لحماية بياناتك. استرجع نسخة احتياطية صالحة قبل المتابعة.')}</Text><Pressable onPress={()=>go('النسخ الاحتياطي')}><Text style={s.gold}>{tr('فتح النسخ الاحتياطي')}</Text></Pressable></View>}<View style={s.topline}><Pressable testID="dashboard-back" onPress={()=>go('الرئيسية')}><Text style={[s.back,isDashboard&&dashboard.accent]}>{tr('⌂ الرئيسية')}</Text></Pressable><Text testID="screen-heading" style={[s.heading,isDashboard&&dashboard.heading]}>{tr(isDashboard?'لوحة القيادة':screen)}</Text></View>
+      {!storageReady&&<View style={s.note}><Text style={s.panelText}>{tr('الحفظ متوقف لحماية بياناتك. استرجع نسخة احتياطية صالحة قبل المتابعة.')}</Text><Pressable onPress={()=>go('النسخ الاحتياطي')}><Text style={s.gold}>{tr('فتح النسخ الاحتياطي')}</Text></Pressable></View>}<View style={s.topline}><Pressable testID={screen==='المشتريات'?undefined:'dashboard-back'} onPress={()=>go('الرئيسية')}><Text style={[s.back,isDashboard&&dashboard.accent]}>{tr('⌂ الرئيسية')}</Text></Pressable><Text testID="screen-heading" style={[s.heading,isDashboard&&dashboard.heading]}>{tr(isDashboard?'لوحة القيادة':screen)}</Text></View>
       {screen==='الرئيسية'?<>
         <View style={dashboard.toolbar}>
           <Pressable style={dashboard.control} onPress={()=>go('المخزون')}>
@@ -778,6 +863,8 @@ export default function App() {
           const total=lines.reduce((sum,line)=>sum+line.qty*line.unitCost,0);
           const supplier=suppliers.find(item=>item.id===order.supplierId);
           const warehouse=warehouses.find(item=>item.id===activeWarehouseId);
+          const pendingLines=lines.filter(line=>remainingOrderQuantity(order,line)>0);
+          const groups=[...new Set(receipts.flatMap(item=>item.receiptGroupId===undefined?[]:[item.receiptGroupId]))];
           return <View key={order.id} style={s.choice}>
             <Text style={s.itemTitle}>BCF-{order.id} · {supplier?.name}</Text>
             <Text style={s.itemSub}>{total.toFixed(2)} DH · {order.date}</Text>
@@ -785,8 +872,34 @@ export default function App() {
               ['BCF-'+order.id,...lines.map(line=>line.productName+' × '+line.qty+' · '+line.unitCost.toFixed(2)+' DH')],total)}>
               <Text style={s.gold}>PDF</Text>
             </Pressable>
+            {groups.map(groupId=>{
+              const items=receipts.filter(item=>item.receiptGroupId===groupId);
+              return <View key={groupId}><Pressable testID="grouped-receipt-pdf" onPress={()=>exportPdf(
+                tr('سند الاستلام'),supplier?.name||'',['BR-'+groupId,'BCF-'+order.id,
+                  ...items.map(item=>item.productName+' × '+item.qty+' · '+item.total.toFixed(2)+' DH')],
+                items.reduce((sum,item)=>sum+item.total,0))}>
+                <Text style={s.gold}>{tr('سند الاستلام')} · BR-{groupId} · PDF</Text>
+              </Pressable>{supplierInvoiceFields(items[0])}</View>;
+            })}
+            {batchReceipt?.orderId===order.id?<View style={s.choice}>
+              <Text style={s.itemSub}>{warehouse?.name||activeWarehouseId}</Text>
+              {pendingLines.map(line=><View key={line.productId}>
+                <Text style={s.itemTitle}>{line.productName} · {tr('باقي')} {remainingOrderQuantity(order,line)}</Text>
+                <TextInput value={batchReceipt.quantities[line.productId]??''} keyboardType="number-pad"
+                  accessibilityLabel={line.productName} style={s.input}
+                  onChangeText={value=>setBatchReceipt(current=>current&&({...current,quantities:{...current.quantities,[line.productId]:value}}))}/>
+              </View>)}
+              <Pressable testID="grouped-receipt-confirm" style={s.action} onPress={()=>receiveSupplierBatch(order)}>
+                <Text style={s.actionText}>{tr('تأكيد')}</Text>
+              </Pressable>
+              <Pressable style={s.choice} onPress={()=>setBatchReceipt(null)}><Text style={s.gold}>{tr('إلغاء')}</Text></Pressable>
+            </View>:pendingLines.length>1&&<Pressable testID="grouped-receipt-open" style={s.action}
+              onPress={()=>{setReceivingLine(null);setBatchReceipt({orderId:order.id,quantities:Object.fromEntries(
+                pendingLines.map(line=>[line.productId,String(remainingOrderQuantity(order,line))]))});}}>
+              <Text style={s.actionText}>{tr('استلام عدة منتجات')}</Text>
+            </Pressable>}
             {lines.map(line=>{
-              const lineReceipts=receipts.filter(item=>(item.supplierOrderProductId??lines[0]?.productId)===line.productId);
+              const lineReceipts=receiptsForOrderLine(order,line.productId);
               const received=lineReceipts.reduce((sum,item)=>sum+item.qty,0);
               const remaining=Math.max(0,line.qty-received);
               return <View key={line.productId} style={s.choice}>
@@ -794,12 +907,12 @@ export default function App() {
                 <Text testID="supplier-order-progress" style={s.itemSub}>
                   {tr('الكمية المستلمة')} {received}/{line.qty} · {tr('باقي')} {remaining}
                 </Text>
-                {lineReceipts.map(receipt=><Pressable key={receipt.id} testID="supplier-order-received"
+                {lineReceipts.filter(item=>item.receiptGroupId===undefined).map(receipt=><View key={receipt.id}><Pressable testID="supplier-order-received"
                   onPress={()=>exportPdf(tr('سند الاستلام'),receipt.supplierName,
                   ['BR-'+receipt.id,'BCF-'+order.id,receipt.productName+' × '+receipt.qty],receipt.total)}>
                   <Text style={s.gold}>{tr('سند الاستلام')} · BR-{receipt.id} · PDF</Text>
-                </Pressable>)}
-                {remaining>0&&(
+                </Pressable>{supplierInvoiceFields(receipt)}</View>)}
+                {remaining>0&&batchReceipt?.orderId!==order.id&&(
                   receivingLine?.orderId===order.id&&receivingLine?.productId===line.productId?<View>
                     <Text style={s.itemSub}>{warehouse?.name||activeWarehouseId}</Text>
                     <TextInput testID="supplier-receipt-quantity" value={receiptQuantity} onChangeText={setReceiptQuantity}
