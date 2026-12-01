@@ -1,3 +1,14 @@
+type OrderLinkedDocument={type:string;sourceQuoteId:number;number:string};
+
+/** An order and its downstream documents share the persisted quote lineage. */
+export function customerOrderLinks(order:TrackedSalesDocument,documents:readonly OrderLinkedDocument[]){
+  const related=documents.filter(document=>document.sourceQuoteId===order.sourceQuoteId);
+  const delivery=related.find(document=>document.type==='delivery');
+  const invoice=related.find(document=>document.type==='invoice');
+  const canConvert=order.status!=='ملغى';
+  return {delivery,invoice,canCreateDelivery:canConvert&&!delivery,canCreateInvoice:canConvert&&!invoice};
+}
+
 export type TrackedSalesDocument={type:'customer_order';status:string;sourceQuoteId:number};
 
 const transitions:Record<TrackedSalesDocument['type'],Record<string,string[]>>={

@@ -31,7 +31,7 @@ import RecurringExpensesWorkspace from './src/RecurringExpensesWorkspace';
 import {advanceRecurringExpense,createRecurringExpense,normalizeRecurringExpenses,recordRecurringOccurrence,RecurringExpenseInput,RecurringExpenseRule} from './src/recurring-expenses';
 import SalesReturnWorkspace from './src/SalesReturnWorkspace';
 import {applyCustomerCreditsToSalesReturns,createSalesReturn,normalizeSalesReturns,recordCashCustomerRefund,SaleForReturn,SalesReturnRecord} from './src/domain/sales-returns';
-import {allowedTrackedSalesDocumentStatuses,changeTrackedSalesDocumentStatus} from './src/domain/commercial-lifecycle';
+import {allowedTrackedSalesDocumentStatuses,changeTrackedSalesDocumentStatus,customerOrderLinks} from './src/domain/commercial-lifecycle';
 import {convertQuote as createConvertedDocument, ConvertedDocument} from './src/domain/document-conversion';
 import {DEFAULT_DOCUMENT_NUMBER_PREFIXES,DocumentNumberPrefixes,normalizeDocumentNumberPrefixes,nextDocumentNumber} from './src/domain/document-numbering';
 import {planInvoiceStockDeduction} from './src/domain/invoice-stock';
@@ -834,6 +834,19 @@ export default function App() {
     if(status==='ملغى')Alert.alert(tr('إلغاء الطلب؟'),order.number,[{text:tr('إلغاء'),style:'cancel'},{text:tr('تأكيد'),style:'destructive',onPress:apply}]);
     else apply();
   };
+  const renderCustomerOrderActions=(order:CommercialDocument)=>{
+    if(order.type!=='customer_order')return null;
+    const tracked={type:order.type,status:order.status,sourceQuoteId:order.sourceQuoteId} as const;
+    const links=customerOrderLinks(tracked,documents);
+    const source=quotes.find(quote=>quote.id===order.sourceQuoteId);
+    return <View style={{gap:4}}>
+      {links.delivery&&<Text testID="order-linked-delivery" style={s.itemSub}>{tr('سند خروج')}: {links.delivery.number}</Text>}
+      {links.invoice&&<Text testID="order-linked-invoice" style={s.itemSub}>{tr('فاتورة')}: {links.invoice.number}</Text>}
+      {source&&links.canCreateDelivery&&<Pressable testID="order-create-delivery" onPress={()=>convertQuote(source,'delivery')} style={s.choice}><Text style={s.gold}>{tr('إنشاء سند خروج')}</Text></Pressable>}
+      {source&&links.canCreateInvoice&&<Pressable testID="order-create-invoice" onPress={()=>convertQuote(source,'invoice')} style={s.choice}><Text style={s.gold}>{tr('إنشاء الفاتورة')}</Text></Pressable>}
+      {allowedTrackedSalesDocumentStatuses(tracked,Boolean(links.delivery)).map(status=><Pressable key={status} onPress={()=>updateCustomerOrder(order,status)} style={s.choice}><Text style={s.gold}>{tr(status)}</Text></Pressable>)}
+    </View>;
+  };
   const documentTypeForScreen=screen==='الفواتير'?'invoice':screen==='فاتورة أولية'?'proforma':screen==='طلبات الزبناء'?'customer_order':'delivery';
   const convertQuote=(quote:Quote,type:QuoteConversionType,direct=false,applyCredit=true):boolean=>{
     try{
@@ -872,7 +885,7 @@ export default function App() {
       setDocuments(current=>[convertedDocument,...current]);
       if(type==='delivery'&&!skipDeliveryIssue){setProducts(result.updatedProducts as Product[]);const delivery=result.document;setStockMovements(v=>[...v,...delivery.lines.map((line,index)=>({id:'delivery-'+delivery.id+'-'+index,productId:String(line.productId),warehouseId:activeWarehouseId,kind:'sale' as const,quantity:line.qty,unitCost:averageInventoryUnitCost(stockMovements,String(line.productId),activeWarehouseId),createdAt:new Date().toISOString(),reference:delivery.number,note:'سند خروج'}))]);}
       else if(type==='invoice'&&invoiceStockQuantities.size){const invoice=result.document;setProducts(current=>current.map(product=>{const quantity=invoiceStockQuantities.get(product.id)||0;return quantity?{...product,qty:product.qty-quantity}:product;}));setStockMovements(current=>[...current,...Array.from(invoiceStockQuantities.entries()).map(([productId,quantity])=>({id:'invoice-'+invoice.id+'-'+productId,productId:String(productId),warehouseId:activeWarehouseId,kind:'sale' as const,quantity,unitCost:averageInventoryUnitCost(stockMovements,String(productId),activeWarehouseId),createdAt:new Date().toISOString(),reference:invoice.number,note:direct?'فاتورة مباشرة':'فاتورة محولة من عرض'}))]);}
-      Alert.alert(tr('تم التحويل'),type==='invoice'?`تسجلات الفاتورة.${appliedCreditCentimes?` ${tr('رصيد سابق مستعمل:')} ${(appliedCreditCentimes/100).toFixed(2)} DH`:''}`:tr(type==='delivery'&&!skipDeliveryIssue?'تسجل سند الخروج وتحدّث المخزون.':'تسجلات الوثيقة.'));
+      Alert.alert(tr('تم التحويل'),type==='invoice'?`${tr('تسجلات الفاتورة.')}${appliedCreditCentimes?` ${tr('رصيد سابق مستعمل:')} ${(appliedCreditCentimes/100).toFixed(2)} DH`:''}`:tr(type==='delivery'&&!skipDeliveryIssue?'تسجل سند الخروج وتحدّث المخزون.':'تسجلات الوثيقة.'));
       return true;
     }catch(error){
       Alert.alert(tr('تعذر التحويل'),tr(error instanceof Error?error.message:'وقع خطأ أثناء تحويل العرض.'));
@@ -1286,7 +1299,7 @@ export default function App() {
          {documents.filter(d=>d.type===documentTypeForScreen).map(d=><View key={d.id} style={s.listItem}>
            <View style={{flex:1}}><Text style={s.itemTitle}>{d.number} • {d.customerName}</Text><Text style={s.itemSub}>{d.date} • {tr(d.status)} • {d.lines.length} {tr('سطر')}</Text>{d.type==='proforma'&&d.validUntil&&<Text style={s.itemSub}>{tr('صالحة إلى غاية:')} {d.validUntil}</Text>}{d.type==='invoice'&&<><Text style={s.itemSub}>{tr('المدفوع:')} {((d.paidCentimes||0)/100).toFixed(2)} DH • {tr('باقي')} {((Math.max(0,Math.round(d.total*100)-(d.paidCentimes||0)-(d.creditedCentimes||0)))/100).toFixed(2)} DH</Text>{dueDateForInvoice(d)&&<Text style={s.itemSub}>{tr('تاريخ الاستحقاق')}: {dueDateForInvoice(d)}</Text>}</>}</View>
           <Text style={s.itemPrice}>{d.total.toFixed(2)} DH</Text>
-           {d.type==='customer_order'&&<View style={{gap:4}}>{allowedTrackedSalesDocumentStatuses({type:d.type,status:d.status,sourceQuoteId:d.sourceQuoteId},orderHasDelivery(d.sourceQuoteId)).map(status=><Pressable key={status} onPress={()=>updateCustomerOrder(d,status)} style={s.choice}><Text style={s.gold}>{tr(status)}</Text></Pressable>)}</View>}
+           {renderCustomerOrderActions(d)}
            <Pressable onPress={()=>exportCommercialPdf(d.type,(d.type==='invoice'?tr('فاتورة'):d.type==='proforma'?tr('فاتورة أولية'):d.type==='customer_order'?tr('طلب زبون'):tr('سند خروج'))+' '+d.number,d.customerName,[...d.lines.map(line=>formatPdfProductLine(line,language)),...formatPdfDiscountLines(d.total,d.discountCentimes,language),...(d.notes?[d.notes]:[]),...(d.type==='invoice'?[tr('المدفوع:')+' '+formatPdfAmount((d.paidCentimes||0)/100,language)+' DH',tr('المخصوم من دين الفاتورة:')+' '+formatPdfAmount((d.creditedCentimes||0)/100,language)+' DH',tr('الباقي:')+' '+formatPdfAmount(Math.max(0,Math.round(d.total*100)-(d.paidCentimes||0)-(d.creditedCentimes||0))/100,language)+' DH']:[]),...(d.type==='proforma'&&d.validUntil?[tr('صالحة إلى غاية:')+' '+d.validUntil]:[])],d.total,d.date,d.lines.map(line=>line.productId))}><Text style={s.gold}>PDF</Text></Pressable>
         </View>)}
          {documents.filter(d=>d.type===documentTypeForScreen).length===0&&<Text style={s.empty}>{tr('مازال ما تسجلات حتى وثيقة من هاد النوع.')}</Text>}

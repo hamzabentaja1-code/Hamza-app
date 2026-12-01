@@ -87,3 +87,14 @@ test('quote discount and recorded line amounts survive all conversions without a
   assert.equal(document.total,61.88);
   assert.equal(Object.hasOwn(document,'discountCentimes'),false);
 });
+
+test('order document links use persisted lineage, independently suppress duplicates and never reopen cancelled orders',()=>{
+  const {customerOrderLinks}=require('../.test-build/domain/commercial-lifecycle.js');
+  const order={type:'customer_order',status:'مؤكد',sourceQuoteId:19};
+  const invoice={type:'invoice',number:'FAC-1',sourceQuoteId:19};
+  const unrelated={type:'delivery',number:'BL-2',sourceQuoteId:21};
+  const delivery={type:'delivery',number:'BL-3',sourceQuoteId:19};
+  assert.deepEqual(customerOrderLinks(order,[unrelated,invoice]),{invoice,delivery:undefined,canCreateDelivery:true,canCreateInvoice:false});
+  assert.deepEqual(customerOrderLinks(order,[unrelated,invoice,delivery]),{invoice,delivery,canCreateDelivery:false,canCreateInvoice:false});
+  assert.deepEqual(customerOrderLinks({...order,status:'ملغى'},[unrelated,invoice]),{invoice,delivery:undefined,canCreateDelivery:false,canCreateInvoice:false});
+});

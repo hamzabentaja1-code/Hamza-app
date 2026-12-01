@@ -48,7 +48,7 @@ This project is an independent implementation of the workflows observed in YanCo
 - [ ] Attachments, contacts, custom fields, price groups
 
 ### Sales documents
-- [x] Quotes, delivery notes, invoices, pro forma and quote-linked customer orders. Orders can advance from confirmed through preparation to ready, then to delivered once a linked delivery note exists; a non-delivered order can be cancelled.
+- [x] Quotes, delivery notes, invoices, pro forma and quote-linked customer orders. Orders can advance from confirmed through preparation to ready, then to delivered once a linked delivery note exists; a non-delivered order can be cancelled. The customer order shows linked delivery and invoice numbers and can create each missing document once from its saved source quote. Standalone customer orders are still pending on this branch.
 - [x] Customer returns create PDF credit notes, reduce open invoice balances, carry excess credit into a later POS credit sale or quote-converted invoice, and record confirmed partial cash refunds against available unapplied credit in the return history, statement PDF and financial CSV
 - [x] Direct and quote-derived invoice lines support partial returns and kind-specific credit notes without creating duplicate POS return entries. Physical returns use the documented source warehouse and saved issue cost; legacy or ambiguous stock provenance allows a financial credit only.
 - [x] Standalone multi-product invoice creation with stock validation and selected-warehouse deduction; available customer credit is applied automatically and invoice notes are included in PDF output
