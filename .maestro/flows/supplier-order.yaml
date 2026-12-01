@@ -1,0 +1,83 @@
+appId: com.hamza.app
+---
+- tapOn:
+    id: "dashboard-back"
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-suppliers"
+      SCREEN_TITLE: "الموردون"
+- tapOn:
+    id: "supplier-name"
+- inputText: "Maestro Supplier"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "supplier-save"
+    direction: DOWN
+- tapOn:
+    id: "supplier-save"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+- tapOn:
+    id: "dashboard-back"
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-purchases"
+      SCREEN_TITLE: "المشتريات"
+- tapOn: "Maestro Widget"
+- tapOn: "Maestro Supplier"
+- tapOn:
+    id: "purchase-quantity"
+- eraseText
+- inputText: "2"
+- hideKeyboard
+- tapOn:
+    id: "purchase-unit-cost"
+- inputText: "10"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "supplier-order-save"
+    direction: DOWN
+- tapOn:
+    id: "supplier-order-save"
+- assertVisible: "تسجل طلب الشراء."
+- tapOn: "OK"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+- tapOn:
+    id: "dashboard-back"
+- assertVisible: "175.00 DH"
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-purchases"
+      SCREEN_TITLE: "المشتريات"
+- scrollUntilVisible:
+    element:
+      id: "supplier-order-receive"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "supplier-order-receive"
+- tapOn: "تأكيد"
+- assertVisible: "تسجل استلام طلب الشراء."
+- tapOn: "OK"
+- assertVisible:
+    id: "supplier-order-received"
+- assertNotVisible:
+    id: "supplier-order-receive"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+- tapOn:
+    id: "dashboard-back"
+- assertVisible: "225.00 DH"
+- assertVisible: "20.00 DH"
