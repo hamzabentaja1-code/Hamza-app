@@ -656,6 +656,11 @@ const fr: Record<string, string> = {
   "تاريخ البداية غير صالح": "Date de début invalide",
   "تاريخ النهاية غير صالح": "Date de fin invalide",
   "تاريخ البداية خاصو يكون قبل تاريخ النهاية": "La date de début doit précéder la date de fin",
+  "الأداء التجاري": "Performance",
+  "هامش الربح الإجمالي": "Marge brute",
+  "المشتريات والمصاريف": "Achats et dépenses",
+  "المخزون والديون والصندوق": "Stock, créances, dettes et caisse",
+  "لوحة القيادة": "Tableau de bord",
 };
 
 export function translate(language: AppLanguage, value: string): string {

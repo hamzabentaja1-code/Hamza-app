@@ -12,8 +12,8 @@ appId: com.hamza.app
 - tapOn:
     id: "language-toggle"
 - assertVisible: "تسيير تجاري"
-- assertVisible: "الرئيسية"
-- assertVisible: "المنتجات"
+- assertVisible: "لوحة القيادة"
+- assertVisible: "الأداء التجاري"
 - scrollUntilVisible:
     element:
       text: "نقطة البيع"
