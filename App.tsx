@@ -16,7 +16,7 @@ import ProjectsWorkspace from './src/ProjectsWorkspace';
 import {ProjectRecord,ProjectStatus,ProjectTaskPriority,addProjectTask,createProject,normalizeProjects,setProjectTaskDone} from './src/projects';
 import SalesReturnWorkspace from './src/SalesReturnWorkspace';
 import {applyCustomerCreditsToSalesReturns,createSalesReturn,normalizeSalesReturns,recordCustomerRefund,SaleForReturn,SalesReturnRecord} from './src/domain/sales-returns';
-import {convertQuote as createConvertedDocument, ConvertedDocument} from './src/domain/document-conversion';
+import {convertQuote as createConvertedDocument, ConvertedDocument, type QuoteForConversion} from './src/domain/document-conversion';
 import {allocateCreditNoteAcrossInvoices,allocatePaymentAcrossInvoices,applyExistingCustomerCredits,applyExistingCustomerCreditsWhenSelected,applyPaymentToInvoice} from './src/domain/payment-allocation';
 import {allocatePaymentAcrossCustomerDebt, calculateCustomerBalances} from './src/domain/customer-balances';
 import {canExtendCredit, normalizeCreditTerms, normalizeOpeningBalanceCentimes} from './src/domain/contact-credit';
@@ -42,7 +42,7 @@ const modules = [
   {ar:'الموردون',en:'Suppliers',icon:'♧'}, {ar:'المبيعات',en:'Sales',icon:'↗'},
   {ar:'المشتريات',en:'Purchases',icon:'↙'}, {ar:'المخزون',en:'Stock',icon:'▤'},
   {ar:'عروض الأسعار',en:'Quotes / Devis',icon:'▧'}, {ar:'فاتورة مباشرة',en:'Direct invoice',icon:'＋'}, {ar:'الفواتير',en:'Invoices',icon:'▣'},
-  {ar:'فاتورة أولية',en:'Proforma',icon:'▤'},
+  {ar:'طلبات الزبناء',en:'Customer orders',icon:'▧'}, {ar:'فاتورة أولية',en:'Proforma',icon:'▤'},
   {ar:'Bon de sortie',en:'Delivery notes',icon:'⇧'}, {ar:'المصاريف',en:'Expenses',icon:'−'},
   {ar:'المشاريع',en:'Projects',icon:'◈'},
   {ar:'الإشعارات الدائنة',en:'Credit notes',icon:'↩'},
@@ -326,15 +326,11 @@ export default function App() {
   const removeBankAccount=(account:BankAccount)=>Alert.alert(tr('تأكيد حذف الحساب البنكي'),account.name,[{text:tr('إلغاء'),style:'cancel'},{text:tr('حذف الحساب'),style:'destructive',onPress:()=>{try{const updated=deleteBankAccount(bankAccounts,bankTransfers,account.id,[...payments,...supplierPayments,...bankOutflows]);setBankAccounts(updated);if(bankTransferAccountId===account.id)setBankTransferAccountId(updated[0]?.id||'');if(paymentBankAccountId===account.id)setPaymentBankAccountId('');if(supplierPaymentBankAccountId===account.id)setSupplierPaymentBankAccountId('');if(saleBankAccountId===account.id)setSaleBankAccountId('');if(purchaseBankAccountId===account.id)setPurchaseBankAccountId('');if(expenseBankAccountId===account.id)setExpenseBankAccountId('');if(editingBankAccountId===account.id){setEditingBankAccountId(null);setBankName('');}Alert.alert(tr('تم حذف الحساب البنكي'));}catch(error){Alert.alert(tr('تعذر حذف الحساب البنكي'),error instanceof Error?tr(error.message):tr('راجع البيانات وحاول من جديد.'));}}}]);
   const addBankTransfer=()=>{const amount=Number(bankTransferAmount.replace(',','.'));try{const account=bankAccounts.find(item=>item.id===bankTransferAccountId);const transfer=recordBankTransfer({id:'bank-transfer-'+Date.now(),bankAccountId:bankTransferAccountId,date:new Date().toLocaleDateString('fr-MA'),direction:bankTransferDirection,amount,description:bankTransferDescription},bankAccounts,bankTransfers,cashBalanceCentimes,payments,supplierPayments,bankOutflows);Alert.alert(tr('تأكيد التحويل بين الحسابات'),`${amount.toFixed(2)} DH • ${tr(bankTransferDirection==='cash_to_bank'?'من الصندوق إلى البنك':'من البنك إلى الصندوق')} • ${account?.name||''}`,[{text:tr('إلغاء'),style:'cancel'},{text:tr('تأكيد'),onPress:()=>{setBankTransfers(current=>[transfer,...current]);setBankTransferAmount('');setBankTransferDescription('');}}]);}catch(error){Alert.alert(tr('تعذر تسجيل التحويل'),error instanceof Error?tr(error.message):tr('راجع البيانات وحاول من جديد.'));}};
   const addQuote=()=>{const p=products.find(x=>String(x.id)===quoteProduct);const c=customers.find(x=>String(x.id)===quoteCustomer);const q=Number(quoteQty);if(!p||!c||!Number.isInteger(q)||q<1){Alert.alert(tr('معلومات ناقصة'),tr('اختار المنتج والزبون والكمية.'));return;}const x:Quote={id:Date.now(),productName:p.name,customerName:c.name,qty:q,unitPrice:p.price,total:q*p.price,date:new Date().toLocaleDateString('fr-MA'),status:'معلق'};setQuotes(v=>[x,...v]);setQuoteQty('1');Alert.alert(tr('تم حفظ عرض السعر'),`${x.total.toFixed(2)} DH`);};
-  const convertQuote=(quote:Quote,type:QuoteConversionType,direct=false,applyCredit=true):boolean=>{
+  const convertQuote=(quote:QuoteForConversion,type:QuoteConversionType,direct=false,applyCredit=true):boolean=>{
     try{
-      if(type==='delivery'){
-        const deliveryLines=quote.lines?.length?quote.lines:[{productId:products.find(p=>p.name===quote.productName)?.id||0,qty:quote.qty}];
-        const insufficient=deliveryLines.find(line=>{
-          const product=products.find(p=>p.id===line.productId);
-          return !product||line.qty>warehouseStock(stockMovements,String(line.productId),activeWarehouseId);
-        });
-        if(insufficient)throw new Error('الكمية المطلوبة أكبر من مخزون المستودع المحدد.');
+      if(type==='delivery'&&quote.lines?.length){
+        const stockError=validateStockDemand(stockMovements,activeWarehouseId,quote.lines.map(line=>({productId:String(line.productId),quantity:line.qty})));
+        if(stockError)throw new Error(stockError);
       }
       const directInvoiceQuantities=new Map<number,number>();
       if(type==='invoice'&&direct){
@@ -359,7 +355,7 @@ export default function App() {
       setDocuments(current=>[convertedDocument,...current]);
       if(type==='delivery'){setProducts(result.updatedProducts as Product[]);const delivery=result.document;setStockMovements(v=>[...v,...delivery.lines.map((line,index)=>({id:'delivery-'+delivery.id+'-'+index,productId:String(line.productId),warehouseId:activeWarehouseId,kind:'sale' as const,quantity:line.qty,createdAt:new Date().toISOString(),reference:delivery.number,note:'سند خروج'}))]);}
       else if(type==='invoice'&&direct){const invoice=result.document;setProducts(current=>current.map(product=>{const quantity=directInvoiceQuantities.get(product.id)||0;return quantity?{...product,qty:product.qty-quantity}:product;}));setStockMovements(current=>[...current,...Array.from(directInvoiceQuantities.entries()).map(([productId,quantity])=>({id:'invoice-'+invoice.id+'-'+productId,productId:String(productId),warehouseId:activeWarehouseId,kind:'sale' as const,quantity,createdAt:new Date().toISOString(),reference:invoice.number,note:'فاتورة مباشرة'}))]);}
-      Alert.alert(tr('تم التحويل'),type==='invoice'?`${tr('تسجلات الفاتورة.')}${appliedCreditCentimes?` ${tr('رصيد سابق مستعمل:')} ${(appliedCreditCentimes/100).toFixed(2)} DH`:''}`:tr('تسجل سند الخروج وتحدّث المخزون.'));
+      Alert.alert(tr('تم التحويل'),type==='invoice'?`${tr('تسجلات الفاتورة.')}${appliedCreditCentimes?` ${tr('رصيد سابق مستعمل:')} ${(appliedCreditCentimes/100).toFixed(2)} DH`:''}`:tr(type==='delivery'?'تسجل سند الخروج وتحدّث المخزون.':type==='order'?'تسجل طلب الزبون.':'تسجلات الفاتورة الأولية.'));
       return true;
     }catch(error){
       Alert.alert(tr('تعذر التحويل'),error instanceof Error?tr(error.message):tr('راجع البيانات وحاول من جديد.'));
@@ -504,11 +500,14 @@ export default function App() {
   };
   const productImageDistance=new Map(imageSearchMatches.map(match=>[match.id,match.distance]));
   const visibleProducts=products.filter(product=>imageSearchActive?productImageDistance.has(product.id):[product.name,product.reference||'',product.barcode||'',product.category||'',product.brand||'',product.unit||'',product.variant||''].some(value=>value.toLowerCase().includes(productSearch.trim().toLowerCase()))).sort((left,right)=>imageSearchActive?(productImageDistance.get(left.id)??65)-(productImageDistance.get(right.id)??65):0);
+  const documentType=screen==='الفواتير'?'invoice':screen==='فاتورة أولية'?'proforma':screen==='طلبات الزبناء'?'order':'delivery';
+  const documentTitle=screen==='Bon de sortie'?'سندات الخروج':screen;
+  const screenDocuments=documents.filter(document=>document.type===documentType);
   const isDashboard=screen==='الرئيسية';
   if(!loaded)return <SafeAreaView style={s.safe}><StatusBar style="light"/><ActivityIndicator color={GOLD} style={{flex:1}}/></SafeAreaView>;
   return <SafeAreaView style={[s.safe,isDashboard&&dashboard.background,{direction:getLayoutDirection(language)}]}><StatusBar style={isDashboard?'dark':'light'}/><View style={[s.header,isDashboard&&dashboard.header]}><View><Text style={[s.brand,isDashboard&&dashboard.brand]}>HamZa</Text><Text style={[s.sub,isDashboard&&dashboard.caption]}>{language==='FR'?'Gestion commerciale':'تسيير تجاري'}</Text></View><Pressable testID="language-toggle" onPress={()=>setLanguage(language==='AR'?'FR':'AR')} style={[s.lang,isDashboard&&dashboard.language]}><Text style={[s.gold,isDashboard&&dashboard.accent]}>{language}</Text></Pressable></View>
     <ScrollView ref={screenScrollRef} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-      {!storageReady&&<View style={s.note}><Text style={s.panelText}>{tr('الحفظ متوقف لحماية بياناتك. استرجع نسخة احتياطية صالحة قبل المتابعة.')}</Text><Pressable onPress={()=>go('النسخ الاحتياطي')}><Text style={s.gold}>{tr('فتح النسخ الاحتياطي')}</Text></Pressable></View>}<View style={s.topline}><Pressable onPress={()=>go('الرئيسية')}><Text style={[s.back,isDashboard&&dashboard.accent]}>{tr('⌂ الرئيسية')}</Text></Pressable><Text style={[s.heading,isDashboard&&dashboard.heading]}>{tr(isDashboard?'لوحة القيادة':screen)}</Text></View>
+      {!storageReady&&<View style={s.note}><Text style={s.panelText}>{tr('الحفظ متوقف لحماية بياناتك. استرجع نسخة احتياطية صالحة قبل المتابعة.')}</Text><Pressable onPress={()=>go('النسخ الاحتياطي')}><Text style={s.gold}>{tr('فتح النسخ الاحتياطي')}</Text></Pressable></View>}<View style={s.topline}><Pressable testID="dashboard-back" onPress={()=>go('الرئيسية')}><Text style={[s.back,isDashboard&&dashboard.accent]}>{tr('⌂ الرئيسية')}</Text></Pressable><Text testID="screen-heading" style={[s.heading,isDashboard&&dashboard.heading]}>{tr(isDashboard?'لوحة القيادة':screen)}</Text></View>
       {screen==='الرئيسية'?<>
         <View style={dashboard.toolbar}>
           <Pressable style={dashboard.control} onPress={()=>go('المخزون')}>
@@ -558,7 +557,7 @@ export default function App() {
         <TextInput value={search} onChangeText={setSearch} placeholder={tr('قلب على قسم...')} placeholderTextColor="#66616e" style={dashboard.search}/>
         <View style={dashboard.cards}>
           {modules.filter(m=>[m.ar,m.en,tr(m.ar)].some(label=>label.toLowerCase().includes(search.trim().toLowerCase()))).map(m=>
-            <Pressable key={m.ar} onPress={()=>go(m.ar)} style={dashboard.card}>
+            <Pressable key={m.ar} testID={'module-'+m.en.toLowerCase().replace(/[^a-z]+/g,'-')} onPress={()=>go(m.ar)} style={dashboard.card}>
               <Text style={dashboard.accent}>{m.icon}</Text>
               <Text style={dashboard.heading}>{tr(m.ar)}</Text>
             </Pressable>
@@ -647,14 +646,26 @@ export default function App() {
        :screen==='المشاريع'?<ProjectsWorkspace language={language} projects={projects} expenses={expenses} onCreate={addProject} onStatusChange={changeProjectStatus} onAddTask={addTaskToProject} onToggleTask={toggleProjectTask} onAddExpense={addProjectExpense}/>
        :screen==='الإشعارات الدائنة'?<SalesReturnWorkspace language={language} sales={sales} returns={salesReturns} onCreate={addSalesReturn} onPdf={exportSalesReturnPdf} onRefund={requestCustomerRefund}/>
        :screen==='عروض الأسعار'||screen==='فاتورة مباشرة'?<QuoteWorkspace language={language} products={products} customers={customers} customerCredits={Object.fromEntries(customerBalances.map(balance=>[balance.customerName,balance.customerCreditCentimes]))} quotes={quotes} initialMode={screen==='فاتورة مباشرة'?'invoice':'quote'} showHistory={screen==='عروض الأسعار'} onSave={(quote)=>setQuotes(v=>[quote,...v])} onPdf={exportPdf} onConvert={convertQuote}/>
-       :screen==='الفواتير'||screen==='Bon de sortie'||screen==='فاتورة أولية'?<>
-         <Text style={s.section}>{screen==='الفواتير'?tr('الفواتير'):screen==='فاتورة أولية'?tr('فاتورة أولية'):tr('سندات الخروج')}</Text>
-         {documents.filter(d=>d.type===(screen==='الفواتير'?'invoice':screen==='فاتورة أولية'?'proforma':'delivery')).map(d=><View key={d.id} style={s.listItem}>
+       :screen==='الفواتير'||screen==='Bon de sortie'||screen==='فاتورة أولية'||screen==='طلبات الزبناء'?<>
+         <Text style={s.section}>{tr(documentTitle)}</Text>
+         {screenDocuments.map(d=><View key={d.id} style={s.listItem}>
            <View style={{flex:1}}><Text style={s.itemTitle}>{d.number} • {d.customerName}</Text><Text style={s.itemSub}>{d.date} • {tr(d.status)} • {d.lines.length} {tr('سطر')}</Text>{d.type==='proforma'&&d.validUntil&&<Text style={s.itemSub}>{tr('صالحة إلى غاية:')} {d.validUntil}</Text>}{d.type==='invoice'&&<><Text style={s.itemSub}>{tr('المدفوع:')} {((d.paidCentimes||0)/100).toFixed(2)} DH • {tr('باقي')} {((Math.max(0,Math.round(d.total*100)-(d.paidCentimes||0)-(d.creditedCentimes||0)))/100).toFixed(2)} DH</Text>{dueDateForInvoice(d)&&<Text style={s.itemSub}>{tr('تاريخ الاستحقاق')}: {dueDateForInvoice(d)}</Text>}</>}</View>
           <Text style={s.itemPrice}>{d.total.toFixed(2)} DH</Text>
-           <Pressable onPress={()=>exportPdf(d.type==='invoice'?'Facture':d.type==='proforma'?tr('فاتورة أولية'):'Bon de sortie',d.customerName,[...d.lines.map(line=>line.productName+' × '+line.qty+' — '+line.total.toFixed(2)+' DH'),...(d.notes?[d.notes]:[]),...(d.type==='invoice'?[tr('المدفوع:')+' '+((d.paidCentimes||0)/100).toFixed(2)+' DH',tr('المخصوم من دين الفاتورة:')+' '+((d.creditedCentimes||0)/100).toFixed(2)+' DH',tr('الباقي:')+' '+(Math.max(0,Math.round(d.total*100)-(d.paidCentimes||0)-(d.creditedCentimes||0))/100).toFixed(2)+' DH']:[]),...(d.type==='proforma'&&d.validUntil?[tr('صالحة إلى غاية:')+' '+d.validUntil]:[])],d.total)}><Text style={s.gold}>PDF</Text></Pressable>
+           <Pressable onPress={()=>exportPdf(d.type==='invoice'?'Facture':d.type==='proforma'?tr('فاتورة أولية'):d.type==='order'?tr('طلب زبون'):'Bon de sortie',d.customerName,[...d.lines.map(line=>line.productName+' × '+line.qty+' — '+line.total.toFixed(2)+' DH'),...(d.notes?[d.notes]:[]),...(d.type==='invoice'?[tr('المدفوع:')+' '+((d.paidCentimes||0)/100).toFixed(2)+' DH',tr('المخصوم من دين الفاتورة:')+' '+((d.creditedCentimes||0)/100).toFixed(2)+' DH',tr('الباقي:')+' '+(Math.max(0,Math.round(d.total*100)-(d.paidCentimes||0)-(d.creditedCentimes||0))/100).toFixed(2)+' DH']:[]),...(d.type==='proforma'&&d.validUntil?[tr('صالحة إلى غاية:')+' '+d.validUntil]:[])],d.total)}><Text style={s.gold}>PDF</Text></Pressable>
+          {d.type==='order'&&<View>
+            {(['delivery','invoice'] as const).map(type=>{
+              const exists=documents.some(document=>document.sourceQuoteId===d.sourceQuoteId&&document.type===type);
+              if(exists)return null;
+              const label=type==='delivery'?'سند خروج':'فاتورة';
+              return <Pressable key={type} style={s.choice} onPress={()=>convertQuote({
+                id:d.sourceQuoteId,customerName:d.customerName,productName:d.lines[0]?.productName||'',
+                qty:d.lines[0]?.qty||0,unitPrice:d.lines[0]?.unitPrice||0,total:d.total,
+                notes:d.notes,lines:d.lines,
+              },type)}><Text style={s.gold}>{tr(label)}</Text></Pressable>;
+            })}
+          </View>}
         </View>)}
-         {documents.filter(d=>d.type===(screen==='الفواتير'?'invoice':screen==='فاتورة أولية'?'proforma':'delivery')).length===0&&<Text style={s.empty}>{tr('مازال ما تسجلات حتى وثيقة من هاد النوع.')}</Text>}
+         {screenDocuments.length===0&&<Text style={s.empty}>{tr('مازال ما تسجلات حتى وثيقة من هاد النوع.')}</Text>}
         {sales.length>0&&<Text style={s.note}>{tr('سجل المبيعات القديم باقي محفوظ كما هو.')}</Text>}
       </>
       :screen==='الأداءات'?<><View style={s.panel}><Text style={s.panelTitle}>{tr('تسجيل أداء زبون')}</Text>{customers.map(c=><Pressable key={c.id} onPress={()=>{setPaymentCustomer(String(c.id));setPaymentDocument('');}} style={[s.choice,paymentCustomer===String(c.id)&&s.choiceActive]}><Text style={s.itemTitle}>{c.name}</Text></Pressable>)}

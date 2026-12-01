@@ -1,7 +1,7 @@
 import React, {useMemo, useState} from 'react';
 import {Alert, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
 import {calculateQuote} from './domain/quote-calculator';
-import {isValidIsoDate} from './domain/document-conversion';
+import {isValidIsoDate, type DocumentKind} from './domain/document-conversion';
 import {translate, getLayoutDirection} from './i18n';
 
 type Product = {id:number; name:string; price:number; qty:number};
@@ -12,7 +12,7 @@ export type QuoteRecord = {
   unitPrice:number; total:number; date:string; status:string;
   lines?:QuoteLine[]; notes?:string; validUntil?:string;
 };
-export type QuoteConversionType = 'invoice' | 'delivery' | 'proforma';
+export type QuoteConversionType = DocumentKind;
 type Props = {
   language:'AR'|'FR';
   products:Product[];
@@ -158,6 +158,7 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
       <Text style={{color:gold,fontWeight:'900',fontSize:16,marginTop:8}}>{q.total.toFixed(2)} DH</Text>
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:8}}>
         <Pressable onPress={()=>onPdf('Devis',q.customerName,[...quoteLines(q),...(q.notes?[q.notes]:[]),...(q.validUntil?[tr('صالحة إلى غاية:')+' '+q.validUntil]:[])],q.total)} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>PDF</Text></Pressable>
+        <Pressable onPress={()=>onConvert(q,'order')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('طلب زبون')}</Text></Pressable>
         <Pressable onPress={()=>onConvert(q,'proforma')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('فاتورة أولية')}</Text></Pressable>
         <Pressable onPress={()=>onConvert(q,'delivery')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('سند خروج')}</Text></Pressable>
         <Pressable onPress={()=>onConvert(q,'invoice')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('فاتورة')}</Text></Pressable>

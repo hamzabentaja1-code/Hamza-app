@@ -44,3 +44,20 @@ test('ISO quote validity accepts real calendar dates and rejects malformed dates
   assert.equal(isValidIsoDate('2026-13-01'),false);
   assert.equal(isValidIsoDate('30/11/2026'),false);
 });
+
+test('customer order preserves quote lines and stock, and shares the conversion history', () => {
+  const lines = [{productId:7,productName:'Widget',qty:2,unitPrice:100,total:200}];
+  const quote = {id:5,productName:'Widget',customerName:'Client',qty:2,unitPrice:100,total:200,lines,notes:'Pack separately'};
+  const products = [{id:7,qty:8}];
+  const order = convertQuote(quote,'order',[],products,104,'12/11/2026');
+  assert.equal(order.document.number,'BC-104');
+  assert.equal(order.document.notes,'Pack separately');
+  assert.deepEqual(order.document.lines,lines);
+  assert.deepEqual(order.updatedProducts,products);
+  assert.throws(() => convertQuote(quote,'order',[order.document],products,105,'12/11/2026'));
+
+  const delivery = convertQuote(quote,'delivery',[order.document],products,105,'12/11/2026');
+  assert.equal(delivery.document.sourceQuoteId,order.document.sourceQuoteId);
+  assert.equal(delivery.updatedProducts[0].qty,6);
+  assert.throws(() => convertQuote(quote,'delivery',[order.document,delivery.document],products,106,'12/11/2026'));
+});

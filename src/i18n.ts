@@ -661,6 +661,10 @@ const fr: Record<string, string> = {
   "المشتريات والمصاريف": "Achats et dépenses",
   "المخزون والديون والصندوق": "Stock, créances, dettes et caisse",
   "لوحة القيادة": "Tableau de bord",
+  "طلبات الزبناء": "Commandes clients",
+  "طلب زبون": "Commande client",
+  "تسجل طلب الزبون.": "La commande client a été enregistrée.",
+  "تسجلات الفاتورة الأولية.": "La facture pro forma a été enregistrée.",
 };
 
 export function translate(language: AppLanguage, value: string): string {
