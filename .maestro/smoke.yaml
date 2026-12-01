@@ -2,6 +2,8 @@ appId: com.hamza.app
 ---
 - launchApp:
     clearState: false
+    permissions:
+      camera: deny
 - runFlow:
     when:
       visible: "Pixel Launcher isn't responding"
