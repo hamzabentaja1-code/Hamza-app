@@ -53,7 +53,7 @@ This project is an independent implementation of the workflows observed in YanCo
 - [ ] PDF layouts, print, share, document numbering and status tracking
 
 ### Purchases
-- [x] Single-product supplier orders and full goods receipts, with PDFs. Orders leave stock and balances unchanged until receipt; receiving posts a linked purchase, stock movement and supplier debt. Purchase RFQs, multi-line or partial receipts, and separate supplier invoices remain pending.
+- [x] Multi-product supplier orders and full or partial goods receipts per line, with PDFs. Orders leave stock and balances unchanged until receipt; each line receipt posts a linked purchase, stock movement and supplier debt for the accepted quantity. Purchase RFQs, a single receipt covering several products, and separate supplier invoices remain pending.
 - [ ] Supplier credit notes, returns, payment records
 - [ ] Supplier comparison, purchase tracking and purchase reports
 - [ ] Link/convert purchase documents and update stock correctly

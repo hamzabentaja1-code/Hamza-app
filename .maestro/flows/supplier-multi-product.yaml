@@ -1,0 +1,71 @@
+appId: com.hamza.app
+---
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-products"
+      SCREEN_TITLE: "المنتجات"
+- tapOn:
+    id: "product-name"
+- inputText: "Maestro Box"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "product-price"
+    direction: DOWN
+- tapOn:
+    id: "product-price"
+- inputText: "5"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "product-save"
+    direction: DOWN
+- tapOn:
+    id: "product-save"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+- tapOn:
+    id: "dashboard-back"
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-purchases"
+      SCREEN_TITLE: "المشتريات"
+- tapOn: "Maestro Widget"
+- tapOn: "Maestro Supplier"
+- tapOn:
+    id: "purchase-unit-cost"
+- inputText: "10"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "supplier-order-add-line"
+    direction: DOWN
+- tapOn:
+    id: "supplier-order-add-line"
+- scrollUntilVisible:
+    element:
+      text: "Maestro Box"
+    direction: UP
+- tapOn: "Maestro Box"
+- tapOn:
+    id: "purchase-unit-cost"
+- inputText: "4"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "supplier-order-save"
+    direction: DOWN
+- tapOn:
+    id: "supplier-order-save"
+- assertVisible: "تسجل طلب الشراء."
+- tapOn: "OK"
+- scrollUntilVisible:
+    element:
+      text: "Maestro Box × 1"
+    direction: DOWN
+- assertVisible: "Maestro Box × 1"
+- assertVisible: "Maestro Widget × 1"
