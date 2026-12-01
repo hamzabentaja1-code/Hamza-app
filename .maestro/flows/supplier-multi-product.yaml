@@ -69,3 +69,33 @@ appId: com.hamza.app
     direction: DOWN
 - assertVisible: "Maestro Box × 1"
 - assertVisible: "Maestro Widget × 1"
+- scrollUntilVisible:
+    element:
+      id: "grouped-receipt-open"
+    direction: UP
+    centerElement: true
+- tapOn:
+    id: "grouped-receipt-open"
+- scrollUntilVisible:
+    element:
+      id: "grouped-receipt-confirm"
+    direction: DOWN
+- tapOn:
+    id: "grouped-receipt-confirm"
+- assertVisible: "تسجل استلام طلب الشراء."
+- assertVisible: "BR-.*"
+- tapOn: "OK"
+- assertVisible:
+    id: "grouped-receipt-pdf"
+- assertNotVisible:
+    id: "grouped-receipt-open"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+    speed: 65
+    timeout: 45000
+- tapOn:
+    id: "dashboard-back"
+- assertVisible: "255.00 DH"
+- assertVisible: "34.00 DH"

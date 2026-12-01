@@ -678,6 +678,10 @@ const fr: Record<string, string> = {
   "الكمية المستلمة": "Quantité reçue",
   "هاد المنتج راه كاين فالطلب.": "Ce produit figure déjà dans la commande.",
   "زيد المنتج لطلب المورد": "Ajouter le produit à la commande",
+  "استلام عدة منتجات": "Réceptionner plusieurs produits",
+  "تعذر استلام الطلب": "Impossible de réceptionner la commande",
+  "راجع كميات الاستلام والمنتجات.": "Vérifiez les quantités reçues et les produits.",
+  "دخل كمية الاستلام لمنتج واحد على الأقل.": "Saisissez une quantité reçue pour au moins un produit.",
 };
 
 export function translate(language: AppLanguage, value: string): string {
