@@ -504,36 +504,66 @@ export default function App() {
   };
   const productImageDistance=new Map(imageSearchMatches.map(match=>[match.id,match.distance]));
   const visibleProducts=products.filter(product=>imageSearchActive?productImageDistance.has(product.id):[product.name,product.reference||'',product.barcode||'',product.category||'',product.brand||'',product.unit||'',product.variant||''].some(value=>value.toLowerCase().includes(productSearch.trim().toLowerCase()))).sort((left,right)=>imageSearchActive?(productImageDistance.get(left.id)??65)-(productImageDistance.get(right.id)??65):0);
+  const isDashboard=screen==='الرئيسية';
   if(!loaded)return <SafeAreaView style={s.safe}><StatusBar style="light"/><ActivityIndicator color={GOLD} style={{flex:1}}/></SafeAreaView>;
-  return <SafeAreaView style={[s.safe,{direction:getLayoutDirection(language)}]}><StatusBar style="light"/><View style={s.header}><View><Text style={s.brand}>HamZa</Text><Text style={s.sub}>{language==='FR'?'Gestion commerciale':'تسيير تجاري'}</Text></View><Pressable testID="language-toggle" onPress={()=>setLanguage(language==='AR'?'FR':'AR')} style={s.lang}><Text style={s.gold}>{language}</Text></Pressable></View>
+  return <SafeAreaView style={[s.safe,isDashboard&&dashboard.background,{direction:getLayoutDirection(language)}]}><StatusBar style={isDashboard?'dark':'light'}/><View style={[s.header,isDashboard&&dashboard.header]}><View><Text style={[s.brand,isDashboard&&dashboard.brand]}>HamZa</Text><Text style={[s.sub,isDashboard&&dashboard.caption]}>{language==='FR'?'Gestion commerciale':'تسيير تجاري'}</Text></View><Pressable testID="language-toggle" onPress={()=>setLanguage(language==='AR'?'FR':'AR')} style={[s.lang,isDashboard&&dashboard.language]}><Text style={[s.gold,isDashboard&&dashboard.accent]}>{language}</Text></Pressable></View>
     <ScrollView ref={screenScrollRef} contentContainerStyle={s.body} keyboardShouldPersistTaps="handled">
-      {!storageReady&&<View style={s.note}><Text style={s.panelText}>{tr('الحفظ متوقف لحماية بياناتك. استرجع نسخة احتياطية صالحة قبل المتابعة.')}</Text><Pressable onPress={()=>go('النسخ الاحتياطي')}><Text style={s.gold}>{tr('فتح النسخ الاحتياطي')}</Text></Pressable></View>}<View style={s.topline}><Pressable onPress={()=>go('الرئيسية')}><Text style={s.back}>{tr('⌂ الرئيسية')}</Text></Pressable><Text style={s.heading}>{tr(screen)}</Text></View>
+      {!storageReady&&<View style={s.note}><Text style={s.panelText}>{tr('الحفظ متوقف لحماية بياناتك. استرجع نسخة احتياطية صالحة قبل المتابعة.')}</Text><Pressable onPress={()=>go('النسخ الاحتياطي')}><Text style={s.gold}>{tr('فتح النسخ الاحتياطي')}</Text></Pressable></View>}<View style={s.topline}><Pressable onPress={()=>go('الرئيسية')}><Text style={[s.back,isDashboard&&dashboard.accent]}>{tr('⌂ الرئيسية')}</Text></Pressable><Text style={[s.heading,isDashboard&&dashboard.heading]}>{tr(isDashboard?'لوحة القيادة':screen)}</Text></View>
       {screen==='الرئيسية'?<>
-        <View style={s.hero}><Text style={s.heroLabel}>{tr('مرحبا بك في')}</Text><Text style={s.heroTitle}>HamZa</Text><Text style={s.heroText}>{tr('تسيير تجارتك من مكان واحد')}</Text></View>
-        <View style={s.stats}><View style={s.stat}><Text style={s.statNum}>{products.length}</Text><Text style={s.statLabel}>{tr('المنتجات')}</Text></View><View style={s.stat}><Text style={s.statNum}>{customers.length}</Text><Text style={s.statLabel}>{tr('الزبناء')}</Text></View><View style={s.stat}><Text style={s.statNum}>{salesTotal.toFixed(0)} DH</Text><Text style={s.statLabel}>{tr('مجموع المبيعات')}</Text></View></View>
-        <View style={s.summary}>
-          <Text style={s.panelTitle}>{tr('ملخص النشاط')}</Text>
-          <Text style={s.summaryText}>{tr('قيمة المخزون بسعر البيع:')} {stockValue.toFixed(2)} DH</Text><Text style={s.summaryText}>{tr('الربح المحتمل إذا تباع المخزون كامل:')} {potentialStockProfit.toFixed(2)} DH</Text>
-          <Text style={s.summaryText}>{tr('المبيعات المسجلة:')} {salesTotal.toFixed(2)} DH • {sales.length} {tr('عملية')}</Text>
-          <Text style={s.summaryText}>{tr('المشتريات:')} {purchaseTotal.toFixed(2)} DH</Text>
-          <Text style={s.summaryText}>{tr('المصاريف:')} {expenseTotal.toFixed(2)} DH</Text><Text style={s.summaryText}>{tr('الرصيد الحالي:')} {(cashBalanceCentimes/100).toFixed(2)} DH</Text><Text style={s.summaryText}>{tr('ديون الموردين:')} {supplierOutstandingTotal.toFixed(2)} DH</Text>
-          <Text style={s.summaryText}>{tr('هامش الربح من المبيعات ذات التكلفة المسجلة:')} {reportProfitLoss.grossProfitOnCostedSales.toFixed(2)} DH</Text>
-          {reportProfitLoss.uncostedRevenue>0&&<Text style={s.note}>{tr('قيمة المبيعات بلا تكلفة محفوظة:')} {reportProfitLoss.uncostedRevenue.toFixed(2)} DH</Text>}
+        <View style={dashboard.toolbar}>
+          <Pressable style={dashboard.control} onPress={()=>go('المخزون')}>
+            <Text style={dashboard.caption}>{tr('المخزون')}</Text>
+            <Text style={dashboard.heading}>{warehouses.find(item=>item.id===activeWarehouseId)?.name||activeWarehouseId} ›</Text>
+          </Pressable>
+          <Pressable style={dashboard.control} onPress={()=>go('فاتورة مباشرة')}>
+            <Text style={dashboard.accent}>＋ {tr('إنشاء الفاتورة')}</Text>
+          </Pressable>
         </View>
-        {(overdueInvoices.length>0||overduePurchases.length>0)&&<View style={[s.summary,{marginTop:12}]}><Text style={s.panelTitle}>{tr('مستحقات متأخرة')}</Text>{overdueInvoices.slice(0,4).map(item=><View key={'overdue-invoice-'+item.id} style={[s.row,{alignItems:'center',marginTop:6}]}><Text style={[s.summaryText,{flex:1}]}>{item.name} • {item.number} • {item.amountCentimes/100} DH • {tr('تاريخ الاستحقاق')}: {item.dueDate}</Text><Pressable onPress={()=>{const customer=customers.find(contact=>contact.name===item.name);setPaymentCustomer(customer?String(customer.id):'');setPaymentDocument(String(item.id));setPaymentAmount((item.amountCentimes/100).toFixed(2));setScreen('الأداءات');}}><Text style={s.gold}>{tr('تسديد')}</Text></Pressable></View>)}{overduePurchases.slice(0,4).map(item=><View key={'overdue-purchase-'+item.id} style={[s.row,{alignItems:'center',marginTop:6}]}><Text style={[s.summaryText,{flex:1}]}>{item.name} • {item.amount.toFixed(2)} DH • {tr('تاريخ الاستحقاق')}: {item.dueDate}</Text><Pressable onPress={()=>{setSupplierPaymentPurchaseId(item.id);setSupplierPaymentOpeningSupplierId(null);setSupplierPaymentAmount(item.amount.toFixed(2));setScreen('المشتريات');}}><Text style={s.gold}>{tr('تسديد')}</Text></Pressable></View>)}</View>}
-        <View style={s.stats}>
-          <View style={s.stat}><Text style={s.statNum}>{receivablesTotal.toFixed(2)} DH</Text><Text style={s.statLabel}>{tr('ديون الزبناء')}</Text></View>
-          <View style={s.stat}><Text style={s.statNum}>{openInvoiceCount}</Text><Text style={s.statLabel}>{tr('فواتير غير مسواة')}</Text></View>
-          <View style={s.stat}><Text style={s.statNum}>{quotes.length}</Text><Text style={s.statLabel}>{tr('عروض الأسعار')}</Text></View>
+        <Text style={dashboard.section}>{tr('الأداء التجاري')}</Text>
+        <View style={dashboard.cards}>
+          {[
+            {label:'المبيعات', amount:salesTotal, target:'المبيعات'},
+            {label:'هامش الربح الإجمالي', amount:profitLoss.grossProfitOnCostedSales, target:'التقارير'},
+            {label:'المشتريات والمصاريف', amount:purchaseTotal+expenseTotal, target:'التقارير'},
+          ].map(metric=><Pressable key={metric.label} style={dashboard.card} onPress={()=>go(metric.target)}>
+            <Text style={dashboard.caption}>{tr(metric.label)}</Text>
+            <Text style={dashboard.amount}>{metric.amount.toFixed(2)} DH</Text>
+          </Pressable>)}
         </View>
-        <View style={s.summary}>
-          <Text style={s.summaryText}>{tr('المنتجات قليلة المخزون (5 أو أقل):')} {lowStockProducts.length}</Text>
-          <Text style={s.summaryText}>{tr('المنتجات النافدة:')} {outOfStockCount}</Text>
-          {lowStockProducts.slice(0,4).map(p=><Text key={p.id} style={s.note}>{p.name} — باقي {p.qty}</Text>)}
-          {lowStockProducts.length===0&&<Text style={s.summaryText}>{tr('ما كايناش منتجات قليلة المخزون حالياً.')}</Text>}
+        {profitLoss.uncostedRevenue>0&&<Text style={dashboard.caption}>{tr('قيمة المبيعات بلا تكلفة محفوظة:')} {profitLoss.uncostedRevenue.toFixed(2)} DH</Text>}
+        {(overdueInvoices.length>0||overduePurchases.length>0)&&<View style={[dashboard.card,dashboard.fullCard]}><Text style={dashboard.section}>{tr('مستحقات متأخرة')}</Text>{overdueInvoices.slice(0,4).map(item=><View key={'overdue-invoice-'+item.id} style={[s.row,{alignItems:'center',marginTop:6}]}><Text style={[dashboard.caption,{flex:1}]}>{item.name} • {item.number} • {item.amountCentimes/100} DH • {tr('تاريخ الاستحقاق')}: {item.dueDate}</Text><Pressable onPress={()=>{const customer=customers.find(contact=>contact.name===item.name);setPaymentCustomer(customer?String(customer.id):'');setPaymentDocument(String(item.id));setPaymentAmount((item.amountCentimes/100).toFixed(2));setScreen('الأداءات');}}><Text style={dashboard.accent}>{tr('تسديد')}</Text></Pressable></View>)}{overduePurchases.slice(0,4).map(item=><View key={'overdue-purchase-'+item.id} style={[s.row,{alignItems:'center',marginTop:6}]}><Text style={[dashboard.caption,{flex:1}]}>{item.name} • {item.amount.toFixed(2)} DH • {tr('تاريخ الاستحقاق')}: {item.dueDate}</Text><Pressable onPress={()=>{setSupplierPaymentPurchaseId(item.id);setSupplierPaymentOpeningSupplierId(null);setSupplierPaymentAmount(item.amount.toFixed(2));setScreen('المشتريات');}}><Text style={dashboard.accent}>{tr('تسديد')}</Text></Pressable></View>)}</View>}
+        <Text style={dashboard.section}>{tr('المخزون والديون والصندوق')}</Text>
+        <View style={dashboard.cards}>
+          {[
+            {label:'قيمة المخزون بسعر البيع:', amount:stockValue, target:'المخزون'},
+            {label:'ديون الزبناء', amount:receivablesTotal, target:'الأداءات'},
+            {label:'ديون الموردين:', amount:supplierOutstandingTotal, target:'المشتريات'},
+            {label:'الصندوق', amount:cashBalanceCentimes/100, target:'الصندوق'},
+          ].map(metric=><Pressable key={metric.label} style={dashboard.card} onPress={()=>go(metric.target)}>
+            <Text style={dashboard.caption}>{tr(metric.label)}</Text>
+            <Text style={dashboard.amount}>{metric.amount.toFixed(2)} DH</Text>
+          </Pressable>)}
         </View>
-        <TextInput value={search} onChangeText={setSearch} placeholder={tr('قلب على قسم...')} placeholderTextColor="#888" style={s.search}/>
-        <View style={s.grid}>{modules.filter(m=>m.ar.includes(search)||m.en.toLowerCase().includes(search.toLowerCase())).map(m=><Pressable key={m.en} onPress={()=>go(m.ar)} style={s.tile}><Text style={s.tileIcon}>{m.icon}</Text><Text style={s.tileTitle}>{tr(m.ar)}</Text><Text style={s.tileSub}>{language==='FR'?({'Produits':'Produits','Point of Sale':'Point de vente','Customers':'Clients','Suppliers':'Fournisseurs','Sales':'Ventes','Purchases':'Achats','Stock':'Stock','Quotes / Devis':'Devis','Invoices':'Factures','Delivery notes':'Bons de sortie','Expenses':'Dépenses','Backup & Restore':'Sauvegarde','Payments':'Paiements','Cash register':'Caisse','Reports':'Rapports','Settings':'Paramètres'} as Record<string,string>)[m.en]||m.en:m.en}</Text></Pressable>)}</View>
+        <View style={[dashboard.card,dashboard.fullCard]}>
+          <Text style={dashboard.caption}>{tr('المنتجات')} · {products.length}</Text>
+          <Text style={dashboard.caption}>{tr('الزبناء')} · {customers.length}</Text>
+          <Text style={dashboard.caption}>{tr('المبيعات المسجلة:')} {sales.length} {tr('عملية')}</Text>
+          <Text style={dashboard.caption}>{tr('فواتير غير مسواة')} · {openInvoiceCount}</Text>
+          <Text style={dashboard.caption}>{tr('عروض الأسعار')} · {quotes.length}</Text>
+          <Text style={dashboard.caption}>{tr('الربح المحتمل إذا تباع المخزون كامل:')} {potentialStockProfit.toFixed(2)} DH</Text>
+          <Text style={dashboard.caption}>{tr('المنتجات قليلة المخزون (5 أو أقل):')} {lowStockProducts.length}</Text>
+          <Text style={dashboard.caption}>{tr('المنتجات النافدة:')} {outOfStockCount}</Text>
+          {lowStockProducts.slice(0,4).map(p=><Text key={p.id} style={dashboard.heading}>{p.name} — {p.qty}</Text>)}
+        </View>
+        <TextInput value={search} onChangeText={setSearch} placeholder={tr('قلب على قسم...')} placeholderTextColor="#66616e" style={dashboard.search}/>
+        <View style={dashboard.cards}>
+          {modules.filter(m=>[m.ar,m.en,tr(m.ar)].some(label=>label.toLowerCase().includes(search.trim().toLowerCase()))).map(m=>
+            <Pressable key={m.ar} onPress={()=>go(m.ar)} style={dashboard.card}>
+              <Text style={dashboard.accent}>{m.icon}</Text>
+              <Text style={dashboard.heading}>{tr(m.ar)}</Text>
+            </Pressable>
+          )}
+        </View>
       </>:screen==='المنتجات'?<>
         <View style={s.panel}><Text style={s.panelTitle}>{editingProductId!==null?tr('تعديل المنتج'):tr('إضافة منتج جديد')}</Text><TextInput value={name} onChangeText={setName} placeholder={tr("اسم المنتج")} placeholderTextColor="#888" style={s.input}/><View style={s.row}><TextInput value={productReference} onChangeText={setProductReference} placeholder={tr("مرجع المنتج (اختياري)")} placeholderTextColor="#888" style={[s.input,s.half]}/><TextInput value={productBarcode} onChangeText={setProductBarcode} placeholder={tr("الباركود (اختياري)")} placeholderTextColor="#888" style={[s.input,s.half]}/></View><TextInput value={productCategory} onChangeText={setProductCategory} placeholder={tr("الصنف / الفئة (اختياري)")} placeholderTextColor="#888" style={s.input}/><View style={s.row}><TextInput value={productBrand} onChangeText={setProductBrand} placeholder={tr("العلامة التجارية (اختياري)")} placeholderTextColor="#888" style={[s.input,s.half]}/><TextInput value={productUnit} onChangeText={setProductUnit} placeholder={tr("الوحدة (اختياري)")} placeholderTextColor="#888" style={[s.input,s.half]}/></View><TextInput value={productVariant} onChangeText={setProductVariant} placeholder={tr("الموديل / النسخة (اختياري)")} placeholderTextColor="#888" style={s.input}/><View style={s.row}><TextInput value={price} onChangeText={setPrice} keyboardType="decimal-pad" placeholder={tr("ثمن البيع (DH)")} placeholderTextColor="#888" style={[s.input,s.half]}/><TextInput value={qty} onChangeText={setQty} keyboardType="number-pad" placeholder={tr("الكمية")} placeholderTextColor="#888" style={[s.input,s.half]}/></View><TextInput value={costPrice} onChangeText={setCostPrice} keyboardType="decimal-pad" placeholder={tr("ثمن الشراء / التكلفة (DH)")} placeholderTextColor="#888" style={s.input}/>{photoGallery.length>0?<View style={[s.row,{flexWrap:'wrap',justifyContent:'center'}]}>{photoGallery.map((uri,index)=><View key={index} style={{margin:4,alignItems:'center'}}><Pressable onPress={()=>setPhotoPreview(uri)}><Image source={{uri}} style={{width:72,height:72,borderRadius:9}}/></Pressable><Pressable accessibilityLabel={tr('حذف الصورة')} onPress={()=>setPhotoGallery(current=>removeProductPhoto(current,index))}><Text style={s.delete}>× {tr('حذف الصورة')}</Text></Pressable></View>)}</View>:null}<Pressable disabled={photoGallery.length>=4} style={[s.choice,{borderColor:GOLD,alignItems:'center',opacity:photoGallery.length>=4?0.5:1}]} onPress={pickProductPhoto}><Text style={s.gold}>{tr('إضافة صورة المنتج')} ({photoGallery.length}/4)</Text></Pressable><Pressable style={s.action} onPress={addProduct}><Text style={s.actionText}>{editingProductId!==null?tr('حفظ التعديلات'):tr('+ إضافة المنتج')}</Text></Pressable></View>
         <View style={[s.panel,{marginTop:12}]}>
@@ -683,3 +713,22 @@ export default function App() {
     </ScrollView><Modal visible={!!photoPreview} transparent animationType="fade" onRequestClose={()=>setPhotoPreview(null)}><Pressable onPress={()=>setPhotoPreview(null)} style={{flex:1,backgroundColor:'rgba(0,0,0,0.94)',justifyContent:'center',alignItems:'center',padding:16}}><Image source={{uri:photoPreview||undefined}} resizeMode="contain" style={{width:'100%',height:'85%'}}/><Text style={{color:'#FFF',marginTop:12}}>{tr('اضغط لإغلاق الصورة')}</Text></Pressable></Modal></SafeAreaView>;
 }
 const s=StyleSheet.create({safe:{flex:1,backgroundColor:'#101010',paddingTop:Platform.OS==='android'?(NativeStatusBar.currentHeight??0):0},header:{padding:18,flexDirection:'row',justifyContent:'space-between',alignItems:'center',borderBottomWidth:1,borderColor:'#292929'},brand:{fontSize:29,fontWeight:'900',color:GOLD},sub:{color:'#999',marginTop:2,fontSize:12},lang:{borderWidth:1,borderColor:GOLD,borderRadius:9,padding:9},gold:{color:GOLD,fontWeight:'800'},body:{padding:16,paddingBottom:30},topline:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:14},back:{color:GOLD,fontWeight:'700'},heading:{fontSize:22,fontWeight:'800',color:'#FFF'},hero:{backgroundColor:'#211D14',borderColor:'#5D4A25',borderWidth:1,borderRadius:16,padding:19,marginBottom:14},heroLabel:{color:'#D6C49B'},heroTitle:{fontSize:31,fontWeight:'900',color:GOLD,marginVertical:5},heroText:{color:'#DDD'},stats:{flexDirection:'row',gap:8,marginBottom:10},stat:{flex:1,backgroundColor:'#1C1C1C',borderRadius:11,padding:11,borderWidth:1,borderColor:'#333'},statNum:{color:GOLD,fontWeight:'900',fontSize:16},statLabel:{color:'#AAA',fontSize:11,marginTop:5},summary:{backgroundColor:'#1B1B1B',borderRadius:10,padding:12,marginBottom:14},summaryText:{color:'#DDD',marginVertical:3},search:{backgroundColor:'#1D1D1D',borderRadius:10,padding:13,color:'#FFF',marginBottom:14,borderWidth:1,borderColor:'#333',textAlign:'auto'},grid:{flexDirection:'row',flexWrap:'wrap',gap:9},tile:{width:'48%',minHeight:102,backgroundColor:'#1B1B1B',borderColor:'#383838',borderWidth:1,borderRadius:12,padding:12,justifyContent:'center'},tileIcon:{fontSize:19,color:GOLD,marginBottom:5},tileTitle:{color:'#FFF',fontSize:15,fontWeight:'800'},tileSub:{color:GOLD,fontSize:11,marginTop:4},panel:{backgroundColor:'#1B1B1B',padding:16,borderRadius:14,borderWidth:1,borderColor:'#444'},panelTitle:{color:GOLD,fontSize:19,fontWeight:'800',marginBottom:12},input:{backgroundColor:'#111',borderColor:'#3A3A3A',borderWidth:1,borderRadius:9,padding:12,color:'#FFF',marginBottom:10,textAlign:'auto',flex:1},row:{flexDirection:'row',gap:8},half:{minWidth:0},action:{marginTop:3,backgroundColor:GOLD,borderRadius:9,padding:13,alignItems:'center'},actionText:{color:'#151515',fontWeight:'900'},section:{color:'#FFF',fontWeight:'800',fontSize:17,marginTop:20,marginBottom:10},empty:{color:'#888',textAlign:'center',padding:12},listItem:{backgroundColor:'#1B1B1B',borderRadius:10,padding:13,marginBottom:8,flexDirection:'row',alignItems:'center',gap:10,borderWidth:1,borderColor:'#333'},itemTitle:{color:'#FFF',fontWeight:'800'},itemSub:{color:'#999',fontSize:12,marginTop:4},itemPrice:{color:GOLD,fontWeight:'800'},delete:{color:'#E28A78',fontSize:12,fontWeight:'700'},panelText:{color:'#DDD',lineHeight:24},note:{color:GOLD,marginTop:14},fieldLabel:{color:'#CCC',marginTop:10,marginBottom:7,fontWeight:'700'},choice:{borderWidth:1,borderColor:'#393939',borderRadius:8,padding:10,marginBottom:6},choiceActive:{borderColor:GOLD,backgroundColor:'#302819'},footer:{textAlign:'center',color:'#666',marginTop:28,fontSize:11}});
+
+
+const dashboard = StyleSheet.create({
+  background: {backgroundColor:'#f5f5f7'},
+  header: {backgroundColor:'#f7f7f9', borderColor:'#e4e2e8'},
+  brand: {color:'#201c26'},
+  heading: {color:'#201c26', fontWeight:'600'},
+  caption: {color:'#625d6b', fontSize:14},
+  accent: {color:'#6b29b3', fontWeight:'700'},
+  language: {borderColor:'#6b29b3'},
+  toolbar: {flexDirection:'row', alignItems:'center', justifyContent:'space-between', gap:10, marginBottom:18},
+  control: {padding:10, minHeight:44, justifyContent:'center', backgroundColor:'#fff', borderWidth:1, borderColor:'#e4e2e8', borderRadius:8},
+  section: {color:'#201c26', fontSize:18, fontWeight:'700', marginTop:12, marginBottom:10},
+  cards: {flexDirection:'row', flexWrap:'wrap', gap:10},
+  card: {flexBasis:'46%', flexGrow:1, minHeight:72, gap:5, backgroundColor:'#fff', borderWidth:1, borderColor:'#e9e7ee', borderRadius:12, padding:13},
+  fullCard: {flexBasis:'auto', flexGrow:0, marginTop:10},
+  amount: {color:'#201c26', fontSize:21, fontWeight:'700'},
+  search: {minHeight:44, marginVertical:12, paddingHorizontal:12, backgroundColor:'#fff', color:'#201c26', borderWidth:1, borderColor:'#e4e2e8', borderRadius:8},
+});
