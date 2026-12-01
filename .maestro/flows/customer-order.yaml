@@ -81,3 +81,72 @@ appId: com.hamza.app
 - tapOn: "OK"
 - assertVisible: "BC-.*Maestro Client"
 - assertVisible: "25.00 DH"
+- tapOn:
+    id: "order-create-delivery"
+- assertVisible: "تسجل سند الخروج وتحدّث المخزون."
+- tapOn: "OK"
+- assertVisible:
+    id: "order-linked-delivery"
+    text: ".*BL-.*"
+- assertNotVisible:
+    id: "order-create-delivery"
+- tapOn:
+    id: "order-create-invoice"
+- assertVisible: "تسجلات الفاتورة."
+- tapOn: "OK"
+- assertVisible:
+    id: "order-linked-invoice"
+    text: ".*FAC-.*"
+- assertNotVisible:
+    id: "order-create-invoice"
+- tapOn:
+    id: "dashboard-back"
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-delivery-notes"
+      SCREEN_TITLE: "Bon de sortie"
+- assertVisible: "BL-.*Maestro Client"
+- tapOn:
+    id: "dashboard-back"
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-invoices"
+      SCREEN_TITLE: "الفواتير"
+- assertVisible: "FAC-.*Maestro Client"
+- assertVisible: "25.00 DH"
+- tapOn:
+    id: "dashboard-back"
+- assertVisible: "175.00 DH"
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-payments"
+      SCREEN_TITLE: "الأداءات"
+- tapOn: "Maestro Client"
+- tapOn: "FAC-.*"
+- tapOn:
+    id: "payment-amount"
+- inputText: "10"
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: "payment-save"
+    direction: DOWN
+- tapOn:
+    id: "payment-save"
+- assertVisible: "تم تسجيل الأداء"
+- tapOn: "OK"
+- scrollUntilVisible:
+    element:
+      id: "dashboard-back"
+    direction: UP
+- tapOn:
+    id: "dashboard-back"
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-invoices"
+      SCREEN_TITLE: "الفواتير"
+- assertVisible: ".*15.00 DH.*"
