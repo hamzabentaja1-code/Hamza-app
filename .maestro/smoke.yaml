@@ -121,3 +121,4 @@ appId: com.hamza.app
       SCREEN_TITLE: "التقارير"
 - runFlow: flows/customer-order.yaml
 - runFlow: flows/supplier-order.yaml
+- runFlow: flows/supplier-multi-product.yaml
