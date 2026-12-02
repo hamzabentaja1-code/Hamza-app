@@ -33,6 +33,14 @@ export function sameCommercialLineage(a:DocumentLineage,b:DocumentLineage):boole
   return key!==undefined&&key===commercialLineageKey(b);
 }
 
+export function relatedCommercialDocuments<T extends DocumentLineage & {id:number}>(
+  lineage:DocumentLineage,
+  documents:readonly T[],
+  excludeDocumentId?:number,
+):T[]{
+  return documents.filter(document=>document.id!==excludeDocumentId&&sameCommercialLineage(document,lineage));
+}
+
 export type ConvertedDocument = DocumentLineage & {
   id:number;
   number:string;

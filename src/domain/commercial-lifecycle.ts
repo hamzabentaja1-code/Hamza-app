@@ -3,7 +3,7 @@ import {sameCommercialLineage,type DocumentLineage} from './document-conversion'
 type OrderLinkedDocument=DocumentLineage & {type:string;number:string};
 
 /** Match persisted quote or standalone order lineage without conflating the two. */
-export function customerOrderLinks(order:TrackedSalesDocument,documents:readonly OrderLinkedDocument[]){
+export function customerOrderLinks<T extends OrderLinkedDocument>(order:TrackedSalesDocument,documents:readonly T[]){
   const related=documents.filter(document=>sameCommercialLineage(document,order));
   const delivery=related.find(document=>document.type==='delivery');
   const invoice=related.find(document=>document.type==='invoice');

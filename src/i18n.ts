@@ -185,6 +185,8 @@ const fr: Record<string, string> = {
   "أكد الوثيقة قبل تحويلها للمرحلة التالية.": "Confirmez le document avant de passer à l’étape suivante.",
   "اختار المخزن قبل إنشاء سند الاستلام.": "Choisissez un entrepôt avant de créer le bon de réception.",
   "الرئيسية": "Accueil",
+  "الوثائق المرتبطة": "Documents liés",
+  "إغلاق الوثيقة": "Fermer le document",
   "ترقيم الوثائق": "Numérotation des documents",
   "قالب PDF": "Modèle PDF",
   "إشعار دائن للزبون": "Avoir client",

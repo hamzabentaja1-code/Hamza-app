@@ -153,3 +153,18 @@ test('standalone order posts neither stock nor receivables until a downstream do
       warehouseId:'w1',kind:'sale',quantity:q.quantity,unitCost:12,createdAt:date}));
   }
 });
+
+test('linked document lookup keeps quote and standalone order histories separate',()=>{
+  const {relatedCommercialDocuments}=require('../.test-build/domain/document-conversion.js');
+  const docs=[
+    {id:7,type:'delivery',sourceQuoteId:42,number:'BL-1'},
+    {id:8,type:'invoice',sourceQuoteId:42,number:'FAC-1'},
+    {id:42,type:'customer_order',sourceOrderId:42,number:'CMD-2'},
+    {id:9,type:'invoice',sourceOrderId:42,number:'FAC-2'},
+    {id:10,type:'invoice',number:'UNRELATED'},
+  ];
+  assert.deepEqual(relatedCommercialDocuments({sourceQuoteId:42},docs).map(d=>d.number),['BL-1','FAC-1']);
+  assert.deepEqual(relatedCommercialDocuments(docs[0],docs,7).map(d=>d.number),['FAC-1']);
+  assert.deepEqual(relatedCommercialDocuments(docs[3],docs,9).map(d=>d.number),['CMD-2']);
+  assert.deepEqual(relatedCommercialDocuments(docs[4],docs,10),[]);
+});

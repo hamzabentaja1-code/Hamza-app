@@ -1,6 +1,6 @@
 import {formatPdfDiscountLines,formatPdfProductLine} from './pdf-document';
 import React, {useMemo, useRef, useState} from 'react';
-import {Alert, Pressable, ScrollView, Text, TextInput, View} from 'react-native';
+import {Alert, Pressable, Text, TextInput, View} from 'react-native';
 import {calculateQuoteDraft,parseQuoteDecimal,type QuoteLineDraft} from './domain/quote-calculator';
 import {isValidIsoDate} from './domain/document-conversion';
 import {translate, getLayoutDirection} from './i18n';
@@ -24,6 +24,8 @@ type Props = {
   onSave:(quote:QuoteRecord)=>void;
   initialMode?:'quote'|'invoice'|'customer_order';
   showHistory?:boolean;
+  renderLinks?:(quote:QuoteRecord)=>React.ReactNode;
+  hasConversion?:(quote:QuoteRecord,type:QuoteConversionType)=>boolean;
   onPdf:(documentKind:'quote', title:string, customerName:string, lines:string[], total:number, date?:string, photoProductIds?:Array<number|undefined>)=>void;
   onConvert:(quote:QuoteRecord,type:QuoteConversionType,direct?:boolean,applyCredit?:boolean)=>boolean;
 };
@@ -36,7 +38,7 @@ const choice={borderWidth:1,borderColor:'#393939',borderRadius:8,padding:10,marg
 const active={borderColor:gold,backgroundColor:'#302819'};
 const money=(n:number)=>(n/100).toFixed(2)+' DH';
 
-export default function QuoteWorkspace({language,products,customers,quotes,customerCredits={},onSave,onPdf,onConvert,initialMode='quote',showHistory=true}:Props) {
+export default function QuoteWorkspace({language,products,customers,quotes,customerCredits={},onSave,onPdf,onConvert,renderLinks,hasConversion,initialMode='quote',showHistory=true}:Props) {
   const tr=(value:string)=>translate(language,value);
   const [customerId,setCustomerId]=useState('');
   const [productId,setProductId]=useState('');
@@ -151,17 +153,17 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
       {q.validUntil&&<Text style={{color:'#AAA',fontSize:12,marginTop:4}}>{tr('صالحة إلى غاية:')} {q.validUntil}</Text>}
       {[...quoteLines(q),...formatPdfDiscountLines(q.total,q.discountCentimes,language)].map((line,i)=><Text key={i} style={{color:'#DDD',marginTop:5}}>{line}</Text>)}
       <Text style={{color:gold,fontWeight:'900',fontSize:16,marginTop:8}}>{q.total.toFixed(2)} DH</Text>
+      {renderLinks?.(q)}
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:8}}>
         <Pressable onPress={()=>onPdf('quote',tr('عرض السعر')+' '+(q.number||`DEV-${q.id}`),q.customerName,[...(q.lines?.length?q.lines:[q]).map(line=>formatPdfProductLine(line,language)),...formatPdfDiscountLines(q.total,q.discountCentimes,language),...(q.notes?[q.notes]:[]),...(q.validUntil?[tr('صالحة إلى غاية:')+' '+q.validUntil]:[])],q.total,q.date,q.lines?.map(line=>line.productId))} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>PDF</Text></Pressable>
-        <Pressable onPress={()=>onConvert(q,'customer_order')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('طلب زبون')}</Text></Pressable>
-        <Pressable onPress={()=>onConvert(q,'proforma')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('فاتورة أولية')}</Text></Pressable>
-        <Pressable onPress={()=>onConvert(q,'delivery')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('سند خروج')}</Text></Pressable>
-        <Pressable onPress={()=>onConvert(q,'invoice')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('فاتورة')}</Text></Pressable>
+        {!hasConversion?.(q,'customer_order')&&<Pressable onPress={()=>onConvert(q,'customer_order')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('طلب زبون')}</Text></Pressable>}
+        {!hasConversion?.(q,'proforma')&&<Pressable onPress={()=>onConvert(q,'proforma')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('فاتورة أولية')}</Text></Pressable>}
+        {!hasConversion?.(q,'delivery')&&<Pressable onPress={()=>onConvert(q,'delivery')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('سند خروج')}</Text></Pressable>}
+        {!hasConversion?.(q,'invoice')&&<Pressable onPress={()=>onConvert(q,'invoice')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('فاتورة')}</Text></Pressable>}
       </View>
     </View>)}
     {quotes.length===0&&<Text style={{color:'#999',textAlign:'center',padding:12}}>{tr('مازال ما كاين حتى عرض سعر.')}</Text>}</>}
   </View>;
-  // A standalone order is embedded in the dashboard scroll. Avoid a nested,
-  // unbounded vertical scroller obscuring the save control on Android.
-  return initialMode==='customer_order'?content:<ScrollView keyboardShouldPersistTaps="handled">{content}</ScrollView>;
+  // All entry points already share the dashboard’s vertical scroll.
+  return content;
 }

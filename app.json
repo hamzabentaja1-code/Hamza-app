@@ -45,6 +45,7 @@
     ],
     "android": {
       "package": "com.hamza.app",
+      "versionCode": 46,
       "allowBackup": false,
       "blockedPermissions": [
         "android.permission.SYSTEM_ALERT_WINDOW",
