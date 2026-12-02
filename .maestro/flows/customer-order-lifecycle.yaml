@@ -1,0 +1,386 @@
+appId: com.hamza.app
+---
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-products'
+- tapOn:
+    id: hamza-product-name
+- inputText: 'CI Customer Cable'
+- hideKeyboard
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'hamza-product-price'
+- inputText: '25'
+- hideKeyboard
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'hamza-product-stock'
+- inputText: '8'
+- hideKeyboard
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'hamza-save-product'
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-customers'
+- tapOn:
+    id: hamza-customer-name
+- inputText: 'CI Customer'
+- hideKeyboard
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'hamza-save-customer'
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-customer-orders'
+- tapOn:
+    id: new-standalone-order
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'order-customer-option'
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'order-product-option'
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'order-add-line'
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'save-standalone-order'
+- assertVisible: 'تسجلات الوثيقة[.]|Le document a été enregistré[.]'
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: hamza-module-customer-orders
+- scrollUntilVisible:
+    element:
+      id: order-number
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: order-number
+    text: 'CMD-.*CI Customer'
+- assertVisible:
+    id: order-total
+    text: '25[.]00 DH'
+- tapOn:
+    id: hamza-home
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-stock-value
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-stock-value
+    text: '.* 200[.]00 DH'
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-receivables
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-receivables
+    text: '0[.]00 DH'
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-customer-orders'
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: '${FIRST_ACTION}'
+- extendedWaitUntil:
+    visible:
+      id: 'android:id/button1'
+    timeout: 30000
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-customer-orders'
+- scrollUntilVisible:
+    element:
+      id: ${FIRST_LINK}
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: ${FIRST_LINK}
+    text: '.*${FIRST_PREFIX}-.*'
+- assertNotVisible:
+    id: ${FIRST_ACTION}
+- tapOn:
+    id: hamza-home
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-stock-value
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-stock-value
+    text: '.* 175[.]00 DH'
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-receivables
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-receivables
+    text: '${FIRST_DEBT} DH'
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-customer-orders'
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: '${SECOND_ACTION}'
+- extendedWaitUntil:
+    visible:
+      id: 'android:id/button1'
+    timeout: 30000
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-customer-orders'
+- scrollUntilVisible:
+    element:
+      id: ${SECOND_LINK}
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: ${SECOND_LINK}
+    text: '.*${SECOND_PREFIX}-.*'
+- assertNotVisible:
+    id: ${SECOND_ACTION}
+- tapOn:
+    id: hamza-home
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-stock-value
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-stock-value
+    text: '.* 175[.]00 DH'
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-receivables
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-receivables
+    text: '25[.]00 DH'
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-customer-orders'
+- scrollUntilVisible:
+    element:
+      id: order-linked-delivery
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: order-linked-delivery
+    text: '.*BS-.*'
+- scrollUntilVisible:
+    element:
+      id: order-linked-invoice
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: order-linked-invoice
+    text: '.*FV-.*'
+- assertNotVisible:
+    id: order-create-delivery
+- assertNotVisible:
+    id: order-create-invoice
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-payments'
+- tapOn:
+    id: payment-customer-option
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'payment-invoice-option'
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'payment-amount'
+- inputText: '10'
+- hideKeyboard
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'payment-save'
+- assertVisible: 'تم تسجيل الأداء|Paiement enregistré'
+- tapOn:
+    id: android:id/button1
+- scrollUntilVisible:
+    element:
+      id: payment-history-count
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: payment-history-count
+    text: '.*[(]1[)]'
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      text: '${SUBTITLE}'
+    timeout: 30000
+- tapOn:
+    id: hamza-home
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-stock-value
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-stock-value
+    text: '.* 175[.]00 DH'
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-receivables
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-receivables
+    text: '15[.]00 DH'
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-invoices'
+- scrollUntilVisible:
+    element:
+      id: invoice-number
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: invoice-number
+    text: 'FV-.*CI Customer'
+- assertVisible:
+    id: invoice-total
+    text: '25[.]00 DH'
+- assertVisible:
+    id: invoice-payment-balance
+    text: '.*10[.]00 DH.*15[.]00 DH'
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-payments'
+- scrollUntilVisible:
+    element:
+      id: payment-history-count
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: payment-history-count
+    text: '.*[(]1[)]'
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-customer-orders'
+- tapOn:
+    id: new-standalone-order
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'order-customer-option'
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'order-product-option'
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'order-add-line'
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'save-standalone-order'
+- assertVisible: 'تسجلات الوثيقة[.]|Le document a été enregistré[.]'
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-customer-orders'
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: 'order-cancel'
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-customer-orders'
+- scrollUntilVisible:
+    element:
+      id: order-status
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: order-status
+    text: '.*(ملغى|Annulée).*'
+- assertNotVisible:
+    id: order-create-invoice
+- assertNotVisible:
+    id: order-create-delivery
+- tapOn:
+    id: hamza-home
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-stock-value
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-stock-value
+    text: '.* 175[.]00 DH'
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-receivables
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-receivables
+    text: '15[.]00 DH'

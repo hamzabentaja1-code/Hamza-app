@@ -101,22 +101,22 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
     ? quote.lines.map(line=>`${line.productName} × ${line.qty} — ${line.total.toFixed(2)} DH`)
     : [`${quote.productName} × ${quote.qty} — ${quote.total.toFixed(2)} DH`];
 
-  return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:20}}>
+  const content=<View style={{paddingBottom:20}}>
     <View style={panel}>
       <Text style={{color:gold,fontSize:19,fontWeight:'800',marginBottom:12}}>{tr(initialMode==='invoice'?'إنشاء فاتورة متعددة المنتجات':initialMode==='customer_order'?'إنشاء طلب زبون':'إنشاء عرض سعر متعدد المنتجات')}</Text>
       <Text style={{color:'#CCC',marginBottom:7}}>{tr('الزبون')}</Text>
       <TextInput value={customerSearch} onChangeText={setCustomerSearch} placeholder={tr('بحث عن الزبون بالاسم')} placeholderTextColor="#888" style={input}/>
-      {filteredCustomers.map(c=><Pressable key={c.id} onPress={()=>setCustomerId(String(c.id))} style={[choice,customerId===String(c.id)&&active]}><Text style={{color:'#FFF',fontWeight:'700'}}>{c.name}</Text></Pressable>)}
+      {filteredCustomers.map(c=><Pressable key={c.id} testID={initialMode==='customer_order'?'order-customer-option':undefined} onPress={()=>setCustomerId(String(c.id))} style={[choice,customerId===String(c.id)&&active]}><Text style={{color:'#FFF',fontWeight:'700'}}>{c.name}</Text></Pressable>)}
       {customers.length===0&&<Text style={{color:'#999',padding:8}}>{tr('زيد زبون أولاً من قسم الزبناء.')}</Text>}
       {initialMode==='invoice'&&selectedCustomer&&availableCreditCentimes>0&&<Pressable onPress={()=>setApplyCustomerCredit(value=>!value)} style={[choice,{borderColor:gold}]}><Text style={{color:'#FFF'}}>{applyCustomerCredit?'☑':'□'} {tr('استعمال رصيد الزبون المتاح')}: {(availableCreditCentimes/100).toFixed(2)} DH</Text></Pressable>}
       <Text style={{color:'#CCC',marginVertical:8}}>{tr('المنتج')}</Text>
       <TextInput value={productSearch} onChangeText={setProductSearch} placeholder={tr('بحث عن المنتج بالاسم')} placeholderTextColor="#888" style={input}/>
-      {filteredProducts.map(p=>{const documentPrice=resolveDocumentProductPrice(p,initialMode==='customer_order'?'quote':initialMode);return <Pressable key={p.id} onPress={()=>{setProductId(String(p.id));setCustomPrice(documentPrice.toFixed(2));}} style={[choice,productId===String(p.id)&&active]}><Text style={{color:'#FFF'}}>{p.name} — {documentPrice.toFixed(2)} DH</Text></Pressable>;})}
+      {filteredProducts.map(p=>{const documentPrice=resolveDocumentProductPrice(p,initialMode==='customer_order'?'quote':initialMode);return <Pressable key={p.id} testID={initialMode==='customer_order'?'order-product-option':undefined} onPress={()=>{setProductId(String(p.id));setCustomPrice(documentPrice.toFixed(2));}} style={[choice,productId===String(p.id)&&active]}><Text style={{color:'#FFF'}}>{p.name} — {documentPrice.toFixed(2)} DH</Text></Pressable>;})}
       {products.length===0&&<Text style={{color:'#999',padding:8}}>{tr('زيد المنتجات أولاً.')}</Text>}
       {selectedProduct&&<TextInput value={customPrice} onChangeText={setCustomPrice} keyboardType="decimal-pad" placeholder={tr('ثمن البيع لهذا العرض (DH)')} placeholderTextColor="#888" style={input}/>}
       <View style={{flexDirection:'row',gap:8}}>
         <TextInput value={quantity} onChangeText={setQuantity} keyboardType="decimal-pad" placeholder={tr('الكمية')} placeholderTextColor="#888" style={[input,{flex:1}]}/>
-        <Pressable onPress={addLine} style={[button,{flex:1,marginTop:0}]}><Text style={{color:'#151515',fontWeight:'900'}}>{tr('+ إضافة للسطر')}</Text></Pressable>
+        <Pressable testID={initialMode==='customer_order'?'order-add-line':undefined} onPress={addLine} style={[button,{flex:1,marginTop:0}]}><Text style={{color:'#151515',fontWeight:'900'}}>{tr('+ إضافة للسطر')}</Text></Pressable>
       </View>
       <Text style={{color:gold,fontWeight:'800',marginVertical:8}}>{tr('المنتجات المضافة')} ({lines.length})</Text>
       {lines.map(line=>{
@@ -160,5 +160,8 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
       </View>
     </View>)}
     {quotes.length===0&&<Text style={{color:'#999',textAlign:'center',padding:12}}>{tr('مازال ما كاين حتى عرض سعر.')}</Text>}</>}
-  </ScrollView>;
+  </View>;
+  // A standalone order is embedded in the dashboard scroll. Avoid a nested,
+  // unbounded vertical scroller obscuring the save control on Android.
+  return initialMode==='customer_order'?content:<ScrollView keyboardShouldPersistTaps="handled">{content}</ScrollView>;
 }

@@ -36,7 +36,7 @@ sha256sum "$apk"
 if [[ "$mode" != "--run" ]]; then
   exit 0
 fi
-# Both suites reset app data. Do not run them on a physical or shared device.
+# These suites reset app data. Do not run them on a physical or shared device.
 if [[ "${GITHUB_ACTIONS:-}" != "true" ]] || ! [[ "$(adb get-serialno | tr -d '\r\n')" =~ ^emulator-[0-9]+$ ]]; then
   echo "Native smoke is restricted to a disposable GitHub Actions emulator." >&2
   exit 2
@@ -70,3 +70,5 @@ test "$(adb shell settings get global airplane_mode_on | tr -d '\r\n')" = 1
 test "$(adb shell settings get global wifi_on | tr -d '\r\n')" = 0
 maestro test .maestro/smoke.yaml
 maestro test .maestro/supplier-receipts.yaml
+maestro test .maestro/customer-orders-ar.yaml
+maestro test .maestro/customer-orders-fr.yaml

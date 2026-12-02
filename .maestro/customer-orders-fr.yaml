@@ -1,0 +1,26 @@
+appId: com.hamza.app
+---
+# Disposable, empty Android emulator only. The existing user app is never targeted.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: 'hamza-language-subtitle'
+    timeout: 30000
+- tapOn:
+    id: hamza-toggle-language
+- extendedWaitUntil:
+    visible:
+      text: 'Gestion commerciale'
+    timeout: 30000
+- runFlow:
+    file: flows/customer-order-lifecycle.yaml
+    env:
+      SUBTITLE: 'Gestion commerciale'
+      FIRST_ACTION: 'order-create-invoice'
+      FIRST_LINK: 'order-linked-invoice'
+      FIRST_PREFIX: 'FV'
+      FIRST_DEBT: '25[.]00'
+      SECOND_ACTION: 'order-create-delivery'
+      SECOND_LINK: 'order-linked-delivery'
+      SECOND_PREFIX: 'BS'
