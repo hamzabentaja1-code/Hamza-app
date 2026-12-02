@@ -1,3 +1,20 @@
+type DocumentCatalogItem={name:string;reference?:string;barcode?:string};
+
+function documentProductSearchKey(value:string):string {
+  return value.trim().toLowerCase().replace(/[٠-٩۰-۹]/g,digit=>String(digit.charCodeAt(0)-(digit<='٩'?0x660:0x6f0)));
+}
+
+export function searchDocumentProducts<T extends DocumentCatalogItem>(products:readonly T[],query:string):T[] {
+  const needle=documentProductSearchKey(query);
+  return products.filter(product=>!needle||[product.name,product.reference??'',product.barcode??''].some(field=>documentProductSearchKey(field).includes(needle)));
+}
+
+/** A scan is an exact identity lookup, not a fuzzy search by name or reference. */
+export function matchDocumentBarcode<T extends DocumentCatalogItem>(products:readonly T[],rawCode:string):T[] {
+  const code=rawCode.trim();
+  return code?products.filter(product=>product.barcode?.trim()===code):[];
+}
+
 export type QuoteLineInput = {
   productId?: string;
   description: string;

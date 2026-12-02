@@ -770,6 +770,8 @@ const fr: Record<string, string> = {
   "قلب على المنتج بالاسم، زيدو للسلة، وكمّل البيع.": "Recherchez un produit, ajoutez-le au panier et finalisez la vente.",
   "البحث عن منتج": "Rechercher un produit",
   "اسم المنتج...": "Nom du produit...",
+  "هاد الباركود ما كاينش فالمنتجات.": "Ce code-barres ne correspond à aucun produit.",
+  "هاد الباركود كاين فكثر من منتج. اختار المنتج الصحيح.": "Ce code-barres correspond à plusieurs produits. Choisissez le bon article.",
   "اسم المنتج أو المرجع أو الباركود...": "Nom, référence ou code-barres...",
   "المتوفر:": "Disponible :",
   "+ أضف": "+ Ajouter",

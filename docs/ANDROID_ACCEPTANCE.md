@@ -55,3 +55,7 @@ Two archived APK manifests for package `com.hamza.app` were read without install
 ## Native printing from a saved sales document
 
 The PDF and print controls share the same A4 renderer and optional photo selection (Devis, Facture, Bon de sortie, Avoir). The print control opens Android's native print preview from the generated local PDF; it does not open a sharing target or modify the document/business ledger. On disposable Android data, open the six-line sample in preview, choose A4 if prompted, verify the same six lines and totals as the shared PDF, cancel, then reopen with the photo setting changed. Check that cancelling keeps the saved document and ledger unchanged. The unit test uses mocked interfaces; it does not verify the Android print service or a physical printer.
+
+## Find products when writing a document
+
+In a quote, direct invoice or standalone customer order, search the catalog by name, reference or barcode. A camera scan uses an exact stored barcode; a unique result is selected but not added. Test an unknown code, a leading-zero code, a legacy duplicate, and camera permission refusal. No code may silently pick a similar article or reuse a previously selected article; duplicates require manual selection and text entry remains available. Check that the configured quote/invoice price and quantity can still be reviewed before tapping Add. Domain tests cover matching, not the camera; perform the scanner check on disposable hardware.

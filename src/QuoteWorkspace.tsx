@@ -1,12 +1,13 @@
+import BarcodeScannerButton from './BarcodeScannerButton';
 import {formatPdfDiscountLines,formatPdfProductLine,type CommercialPdfAction} from './pdf-document';
 import React, {useMemo, useRef, useState} from 'react';
 import {Alert, Pressable, Text, TextInput, View} from 'react-native';
-import {calculateQuoteDraft,parseQuoteDecimal,type QuoteLineDraft} from './domain/quote-calculator';
+import {calculateQuoteDraft,matchDocumentBarcode,parseQuoteDecimal,searchDocumentProducts,type QuoteLineDraft} from './domain/quote-calculator';
 import {isValidIsoDate} from './domain/document-conversion';
-import {translate, getLayoutDirection} from './i18n';
+import {translate} from './i18n';
 import {resolveDocumentProductPrice} from './domain/product-pricing';
 
-type Product = {id:number; name:string; price:number; quotePrice?:number; invoicePrice?:number; qty:number};
+type Product = {id:number; name:string; price:number; quotePrice?:number; invoicePrice?:number; reference?:string; barcode?:string; qty:number};
 type Customer = {id:number; name:string};
 export type QuoteLine = {productId:number; productName:string; qty:number; unitPrice:number; total:number};
 export type QuoteRecord = {
@@ -44,6 +45,7 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
   const [productId,setProductId]=useState('');
   const [customerSearch,setCustomerSearch]=useState('');
   const [productSearch,setProductSearch]=useState('');
+  const [exactScan,setExactScan]=useState(false);
   const [customPrice,setCustomPrice]=useState('');
   const [quantity,setQuantity]=useState('1');
   const [discount,setDiscount]=useState('0');
@@ -56,7 +58,24 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
   const availableCreditCentimes=selectedCustomer?customerCredits[selectedCustomer.name]||0:0;
   const selectedProduct=products.find(p=>String(p.id)===productId);
   const filteredCustomers=customers.filter(c=>c.name.toLocaleLowerCase().includes(customerSearch.trim().toLocaleLowerCase()));
-  const filteredProducts=products.filter(p=>p.name.toLocaleLowerCase().includes(productSearch.trim().toLocaleLowerCase()));
+  const filteredProducts=exactScan?matchDocumentBarcode(products,productSearch):searchDocumentProducts(products,productSearch);
+  const selectProduct=(product:Product)=>{
+    setProductId(String(product.id));
+    setCustomPrice(resolveDocumentProductPrice(product,initialMode==='customer_order'?'quote':initialMode).toFixed(2));
+  };
+  const changeProductSearch=(value:string)=>{
+    setExactScan(false);
+    setProductSearch(value);
+    setProductId('');
+    setCustomPrice('');
+  };
+  const useScannedBarcode=(rawCode:string)=>{
+    setExactScan(true);
+    setProductSearch(rawCode);
+    const exact=matchDocumentBarcode(products,rawCode);
+    if(exact.length===1)selectProduct(exact[0]);
+    else {setProductId('');setCustomPrice('');}
+  };
 
   const calculation=useMemo(()=>{
     if(!lines.length)return null;
@@ -76,6 +95,7 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
     setLines(current=>[...current,line]);
     setProductId('');
     setProductSearch('');
+    setExactScan(false);
     setCustomPrice('');
     setQuantity('1');
   };
@@ -112,8 +132,18 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
       {customers.length===0&&<Text style={{color:'#999',padding:8}}>{tr('زيد زبون أولاً من قسم الزبناء.')}</Text>}
       {initialMode==='invoice'&&selectedCustomer&&availableCreditCentimes>0&&<Pressable onPress={()=>setApplyCustomerCredit(value=>!value)} style={[choice,{borderColor:gold}]}><Text style={{color:'#FFF'}}>{applyCustomerCredit?'☑':'□'} {tr('استعمال رصيد الزبون المتاح')}: {(availableCreditCentimes/100).toFixed(2)} DH</Text></Pressable>}
       <Text style={{color:'#CCC',marginVertical:8}}>{tr('المنتج')}</Text>
-      <TextInput value={productSearch} onChangeText={setProductSearch} placeholder={tr('بحث عن المنتج بالاسم')} placeholderTextColor="#888" style={input}/>
-      {filteredProducts.map(p=>{const documentPrice=resolveDocumentProductPrice(p,initialMode==='customer_order'?'quote':initialMode);return <Pressable key={p.id} testID={initialMode==='customer_order'?'order-product-option':undefined} onPress={()=>{setProductId(String(p.id));setCustomPrice(documentPrice.toFixed(2));}} style={[choice,productId===String(p.id)&&active]}><Text style={{color:'#FFF'}}>{p.name} — {documentPrice.toFixed(2)} DH</Text></Pressable>;})}
+      <TextInput testID="document-product-search" value={productSearch} onChangeText={changeProductSearch} onSubmitEditing={({nativeEvent})=>{if(matchDocumentBarcode(products,nativeEvent.text).length>0)useScannedBarcode(nativeEvent.text);}} placeholder={tr('اسم المنتج أو المرجع أو الباركود...')} placeholderTextColor="#888" style={input}/>
+      <BarcodeScannerButton language={language} onScanned={useScannedBarcode}/>
+      {products.length>0&&filteredProducts.length===0&&<Text style={{color:'#AAA',padding:8}}>{tr(exactScan?'هاد الباركود ما كاينش فالمنتجات.':'ما كاين حتى منتج فهاد الفلتر.')}</Text>}
+      {exactScan&&filteredProducts.length>1&&<Text style={{color:'#AAA',padding:8}}>{tr('هاد الباركود كاين فكثر من منتج. اختار المنتج الصحيح.')}</Text>}
+      {filteredProducts.map(p=>{
+        const documentPrice=resolveDocumentProductPrice(p,initialMode==='customer_order'?'quote':initialMode);
+        const identifiers=[p.reference,p.barcode].filter(Boolean).join(' · ');
+        return <Pressable key={p.id} accessibilityRole="button" accessibilityState={{selected:productId===String(p.id)}} testID={initialMode==='customer_order'?'order-product-option':undefined} onPress={()=>selectProduct(p)} style={[choice,productId===String(p.id)&&active]}>
+          <Text style={{color:'#FFF'}}>{p.name} — {documentPrice.toFixed(2)} DH</Text>
+          {!!identifiers&&<Text style={{color:'#AAA',marginTop:3}}>{identifiers}</Text>}
+        </Pressable>;
+      })}
       {products.length===0&&<Text style={{color:'#999',padding:8}}>{tr('زيد المنتجات أولاً.')}</Text>}
       {selectedProduct&&<TextInput value={customPrice} onChangeText={setCustomPrice} keyboardType="decimal-pad" placeholder={tr('ثمن البيع لهذا العرض (DH)')} placeholderTextColor="#888" style={input}/>}
       <View style={{flexDirection:'row',gap:8}}>

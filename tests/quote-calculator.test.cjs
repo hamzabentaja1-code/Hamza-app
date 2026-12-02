@@ -104,3 +104,22 @@ test('quote multiplication rejects overflow and uses exact integer rounding',()=
   assert.equal(calculateQuote([{description:'A',quantity:999999999.001,unitPriceCentimes:2999}]).totalCentimes,2998999997004);
   assert.throws(()=>calculateQuote([{description:'A',quantity:999999999,unitPriceCentimes:99999999999}]),/Line total/);
 });
+
+test('sales document lookup supports references and keeps exact barcode scans separate',()=>{
+  const {searchDocumentProducts,matchDocumentBarcode}=require('../.test-build/domain/quote-calculator.js');
+  const items=[
+    {id:10,name:'Disjoncteur',reference:'DJ-20A',barcode:'001234'},
+    {id:11,name:'قاطع',reference:'DJ-32A',barcode:'1234'},
+    {id:12,name:'001234',reference:'001234',barcode:'007890'},
+    {id:13,name:'Câble',reference:'CB-01',barcode:'001234'},
+    {id:14,name:'Another item',barcode:'QrABC'},
+  ];
+  assert.deepEqual(searchDocumentProducts(items,' DJ-٣٢a ').map(x=>x.id),[11]);
+  assert.deepEqual(searchDocumentProducts(items,'قاطع').map(x=>x.id),[11]);
+  assert.deepEqual(searchDocumentProducts(items,'٠٠١٢٣٤').map(x=>x.id),[10,12,13]);
+  assert.deepEqual(matchDocumentBarcode(items,'001234').map(x=>x.id),[10,13]);
+  assert.deepEqual(matchDocumentBarcode(items,' 1234 ').map(x=>x.id),[11]);
+  assert.deepEqual(matchDocumentBarcode(items,'DJ-20A'),[]);
+  assert.deepEqual(matchDocumentBarcode(items,'QrABC').map(x=>x.id),[14]);
+  assert.deepEqual(matchDocumentBarcode(items,'qrabc'),[]);
+});
