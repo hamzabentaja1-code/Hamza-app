@@ -32,9 +32,9 @@ import {advanceRecurringExpense,createRecurringExpense,normalizeRecurringExpense
 import SalesReturnWorkspace from './src/SalesReturnWorkspace';
 import {applyCustomerCreditsToSalesReturns,createSalesReturn,normalizeSalesReturns,recordCashCustomerRefund,SaleForReturn,SalesReturnRecord} from './src/domain/sales-returns';
 import {allowedTrackedSalesDocumentStatuses,changeTrackedSalesDocumentStatus,customerOrderLinks} from './src/domain/commercial-lifecycle';
-import {convertQuote as createConvertedDocument, ConvertedDocument} from './src/domain/document-conversion';
+import {convertQuote as createConvertedDocument, ConvertedDocument, type DocumentLineage, sameCommercialLineage} from './src/domain/document-conversion';
 import {DEFAULT_DOCUMENT_NUMBER_PREFIXES,DocumentNumberPrefixes,normalizeDocumentNumberPrefixes,nextDocumentNumber} from './src/domain/document-numbering';
-import {planInvoiceStockDeduction} from './src/domain/invoice-stock';
+import {planInvoiceStockDeduction,shouldSkipCommercialStock} from './src/domain/invoice-stock';
 import {allocateCreditNoteAcrossInvoices,allocatePaymentAcrossInvoices,applyExistingCustomerCredits,applyExistingCustomerCreditsWhenSelected,applyPaymentToInvoice} from './src/domain/payment-allocation';
 import {allocatePaymentAcrossCustomerDebt, calculateCustomerBalances} from './src/domain/customer-balances';
 import {canExtendCredit, normalizeCreditTerms, normalizeOpeningBalanceCentimes} from './src/domain/contact-credit';
@@ -234,6 +234,7 @@ export default function App() {
   const [editingCustomerId,setEditingCustomerId]=useState<number|null>(null);
   const [sales,setSales]=useState<Sale[]>([]);
   const [purchases,setPurchases]=useState<Purchase[]>([]); const [purchaseDocuments,setPurchaseDocuments]=useState<PurchaseDocument[]>([]); const [expenses,setExpenses]=useState<Expense[]>([]); const [suppliers,setSuppliers]=useState<Supplier[]>([]); const [editingSupplierId,setEditingSupplierId]=useState<number|null>(null);
+  const [showOrderForm,setShowOrderForm]=useState(false);
   const [quotes,setQuotes]=useState<Quote[]>([]); const [payments,setPayments]=useState<Payment[]>([]); const [documents,setDocuments]=useState<CommercialDocument[]>([]);
   const [parkedPosSales,setParkedPosSales]=useState<ParkedPosSale[]>([]);
   const [projects,setProjects]=useState<ProjectRecord[]>([]);
@@ -823,34 +824,45 @@ export default function App() {
   const removeBankAccount=(account:BankAccount)=>Alert.alert(tr('تأكيد حذف الحساب البنكي'),account.name,[{text:tr('إلغاء'),style:'cancel'},{text:tr('حذف الحساب'),style:'destructive',onPress:()=>{try{const updated=deleteBankAccount(bankAccounts,bankTransfers,account.id,[...payments,...supplierPayments,...bankOutflows]);setBankAccounts(updated);if(bankTransferAccountId===account.id)setBankTransferAccountId(updated[0]?.id||'');if(paymentBankAccountId===account.id)setPaymentBankAccountId('');if(supplierPaymentBankAccountId===account.id)setSupplierPaymentBankAccountId('');if(saleBankAccountId===account.id)setSaleBankAccountId('');if(purchaseBankAccountId===account.id)setPurchaseBankAccountId('');if(expenseBankAccountId===account.id)setExpenseBankAccountId('');if(editingBankAccountId===account.id){setEditingBankAccountId(null);setBankName('');}Alert.alert(tr('تم حذف الحساب البنكي'));}catch(error){Alert.alert(tr('تعذر حذف الحساب البنكي'),error instanceof Error?tr(error.message):tr('راجع البيانات وحاول من جديد.'));}}}]);
   const addBankTransfer=()=>{const amount=Number(bankTransferAmount.replace(',','.'));try{const account=bankAccounts.find(item=>item.id===bankTransferAccountId);const transfer=recordBankTransfer({id:'bank-transfer-'+Date.now(),bankAccountId:bankTransferAccountId,date:new Date().toLocaleDateString('fr-MA'),direction:bankTransferDirection,amount,description:bankTransferDescription},bankAccounts,bankTransfers,cashBalanceCentimes,payments,supplierPayments,bankOutflows);Alert.alert(tr('تأكيد التحويل بين الحسابات'),`${amount.toFixed(2)} DH • ${tr(bankTransferDirection==='cash_to_bank'?'من الصندوق إلى البنك':'من البنك إلى الصندوق')} • ${account?.name||''}`,[{text:tr('إلغاء'),style:'cancel'},{text:tr('تأكيد'),onPress:()=>{setBankTransfers(current=>[transfer,...current]);setBankTransferAmount('');setBankTransferDescription('');}}]);}catch(error){Alert.alert(tr('تعذر تسجيل التحويل'),error instanceof Error?tr(error.message):tr('راجع البيانات وحاول من جديد.'));}};
   const addQuote=()=>{const p=products.find(x=>String(x.id)===quoteProduct);const c=customers.find(x=>String(x.id)===quoteCustomer);const q=Number(quoteQty);if(!p||!c||!Number.isInteger(q)||q<1){Alert.alert(tr('معلومات ناقصة'),tr('اختار المنتج والزبون والكمية.'));return;}const quoteUnitPrice=p.quotePrice??p.price;const x:Quote={id:Date.now(),productName:p.name,customerName:c.name,qty:q,unitPrice:quoteUnitPrice,total:q*quoteUnitPrice,date:new Date().toLocaleDateString('fr-MA'),status:'معلق'};setQuotes(v=>[x,...v]);setQuoteQty('1');Alert.alert(tr('تم حفظ عرض السعر'),`${x.total.toFixed(2)} DH`);};
-  const deliveryStockIssuedByInvoice=(quoteId:number)=>documents.some(document=>document.type==='invoice'&&document.sourceQuoteId===quoteId&&stockMovements.some(movement=>movement.kind==='sale'&&movement.id.startsWith('invoice-'+document.id+'-')));
-  const orderHasDelivery=(quoteId:number)=>documents.some(document=>document.type==='delivery'&&document.sourceQuoteId===quoteId);
   const updateCustomerOrder=(order:CommercialDocument,status:string)=>{
     if(order.type!=='customer_order')return;
     const apply=()=>setDocuments(current=>current.map(item=>{
       if(item.id!==order.id||item.type!=='customer_order')return item;
-      return {...item,...changeTrackedSalesDocumentStatus({type:item.type,status:item.status,sourceQuoteId:item.sourceQuoteId},status,orderHasDelivery(item.sourceQuoteId))};
+      return {...item,...changeTrackedSalesDocumentStatus({...item,type:item.type},status,current.some(document=>document.type==='delivery'&&sameCommercialLineage(document,item)))};
     }));
     if(status==='ملغى')Alert.alert(tr('إلغاء الطلب؟'),order.number,[{text:tr('إلغاء'),style:'cancel'},{text:tr('تأكيد'),style:'destructive',onPress:apply}]);
     else apply();
   };
   const renderCustomerOrderActions=(order:CommercialDocument)=>{
     if(order.type!=='customer_order')return null;
-    const tracked={type:order.type,status:order.status,sourceQuoteId:order.sourceQuoteId} as const;
+    const tracked={...order,type:order.type};
     const links=customerOrderLinks(tracked,documents);
     const source=quotes.find(quote=>quote.id===order.sourceQuoteId);
+    const standalone=order.sourceOrderId===order.id;
+    const convertOrder=(type:'invoice'|'delivery')=>{
+      if(standalone){
+        const snapshot:Quote={...order,productName:order.lines.map(line=>line.productName).join(', '),qty:order.lines.reduce((sum,line)=>sum+line.qty,0),unitPrice:0};
+        return convertQuote(snapshot,type,false,true,{sourceOrderId:order.id});
+      }
+      return source&&convertQuote(source,type);
+    };
     return <View style={{gap:4}}>
       {links.delivery&&<Text testID="order-linked-delivery" style={s.itemSub}>{tr('سند خروج')}: {links.delivery.number}</Text>}
       {links.invoice&&<Text testID="order-linked-invoice" style={s.itemSub}>{tr('فاتورة')}: {links.invoice.number}</Text>}
-      {source&&links.canCreateDelivery&&<Pressable testID="order-create-delivery" onPress={()=>convertQuote(source,'delivery')} style={s.choice}><Text style={s.gold}>{tr('إنشاء سند خروج')}</Text></Pressable>}
-      {source&&links.canCreateInvoice&&<Pressable testID="order-create-invoice" onPress={()=>convertQuote(source,'invoice')} style={s.choice}><Text style={s.gold}>{tr('إنشاء الفاتورة')}</Text></Pressable>}
+      {(standalone||source)&&links.canCreateDelivery&&<Pressable testID="order-create-delivery" onPress={()=>convertOrder('delivery')} style={s.choice}><Text style={s.gold}>{tr('إنشاء سند خروج')}</Text></Pressable>}
+      {(standalone||source)&&links.canCreateInvoice&&<Pressable testID="order-create-invoice" onPress={()=>convertOrder('invoice')} style={s.choice}><Text style={s.gold}>{tr('إنشاء الفاتورة')}</Text></Pressable>}
       {allowedTrackedSalesDocumentStatuses(tracked,Boolean(links.delivery)).map(status=><Pressable key={status} onPress={()=>updateCustomerOrder(order,status)} style={s.choice}><Text style={s.gold}>{tr(status)}</Text></Pressable>)}
     </View>;
   };
   const documentTypeForScreen=screen==='الفواتير'?'invoice':screen==='فاتورة أولية'?'proforma':screen==='طلبات الزبناء'?'customer_order':'delivery';
-  const convertQuote=(quote:Quote,type:QuoteConversionType,direct=false,applyCredit=true):boolean=>{
+  const convertQuote=(quote:Quote,type:QuoteConversionType,direct=false,applyCredit=true,origin?:DocumentLineage):boolean=>{
     try{
-      const skipDeliveryIssue=type==='delivery'&&deliveryStockIssuedByInvoice(quote.id);
+      let id=Date.now();
+      while(documents.some(document=>document.id===id))id++;
+      const standalone=direct&&type==='customer_order';
+      const lineage=origin??(standalone?{sourceOrderId:id}:{sourceQuoteId:quote.id});
+      if((type==='delivery'||type==='invoice')&&documents.some(document=>document.type==='customer_order'&&document.status==='ملغى'&&sameCommercialLineage(document,lineage)))throw new Error('الطلب ملغى.');
+      const skipDeliveryIssue=type==='delivery'&&shouldSkipCommercialStock('delivery',lineage,documents,stockMovements);
       if(type==='delivery'&&!skipDeliveryIssue){
         const deliveryLines=quote.lines?.length?quote.lines:[{productId:products.find(p=>p.name===quote.productName)?.id||0,qty:quote.qty}];
         if(deliveryLines.some(line=>!products.some(p=>p.id===line.productId)))throw new Error('الكمية المطلوبة أكبر من مخزون المستودع المحدد.');
@@ -858,7 +870,7 @@ export default function App() {
         if(stockError)throw new Error(stockError);
       }
       const invoiceStockQuantities=new Map<number,number>();
-      const alreadyDelivered=type==='invoice'&&documents.some(document=>document.sourceQuoteId===quote.id&&document.type==='delivery');
+      const alreadyDelivered=type==='invoice'&&shouldSkipCommercialStock('invoice',lineage,documents,stockMovements);
       if(type==='invoice'&&!alreadyDelivered){
         const invoiceLines=quote.lines?.length?quote.lines:[{productId:products.find(product=>product.name===quote.productName)?.id||0,qty:quote.qty}];
         for(const line of planInvoiceStockDeduction(invoiceLines,alreadyDelivered))invoiceStockQuantities.set(line.productId,line.quantity);
@@ -868,7 +880,7 @@ export default function App() {
         }
       }
       const result=createConvertedDocument(
-        quote,type,documents,products,Date.now(),new Date().toLocaleDateString('fr-MA'),skipDeliveryIssue,
+        quote,type,documents,products,id,new Date().toLocaleDateString('fr-MA'),skipDeliveryIssue,lineage,
       );
       result.document.number=nextDocumentNumber(type==='customer_order'?'CMD':numberingPrefixes[type],documents.filter(document=>document.type===type));
       let convertedDocument:CommercialDocument=result.document;if(type==='invoice'){const customer=customers.find(item=>item.name===quote.customerName);if(customer?.paymentDelayDays!==undefined)convertedDocument={...result.document,paymentDelayDays:customer.paymentDelayDays};}
@@ -884,7 +896,7 @@ export default function App() {
       }
       setDocuments(current=>[convertedDocument,...current]);
       if(type==='delivery'&&!skipDeliveryIssue){setProducts(result.updatedProducts as Product[]);const delivery=result.document;setStockMovements(v=>[...v,...delivery.lines.map((line,index)=>({id:'delivery-'+delivery.id+'-'+index,productId:String(line.productId),warehouseId:activeWarehouseId,kind:'sale' as const,quantity:line.qty,unitCost:averageInventoryUnitCost(stockMovements,String(line.productId),activeWarehouseId),createdAt:new Date().toISOString(),reference:delivery.number,note:'سند خروج'}))]);}
-      else if(type==='invoice'&&invoiceStockQuantities.size){const invoice=result.document;setProducts(current=>current.map(product=>{const quantity=invoiceStockQuantities.get(product.id)||0;return quantity?{...product,qty:product.qty-quantity}:product;}));setStockMovements(current=>[...current,...Array.from(invoiceStockQuantities.entries()).map(([productId,quantity])=>({id:'invoice-'+invoice.id+'-'+productId,productId:String(productId),warehouseId:activeWarehouseId,kind:'sale' as const,quantity,unitCost:averageInventoryUnitCost(stockMovements,String(productId),activeWarehouseId),createdAt:new Date().toISOString(),reference:invoice.number,note:direct?'فاتورة مباشرة':'فاتورة محولة من عرض'}))]);}
+      else if(type==='invoice'&&invoiceStockQuantities.size){const invoice=result.document;setProducts(current=>current.map(product=>{const quantity=invoiceStockQuantities.get(product.id)||0;return quantity?{...product,qty:product.qty-quantity}:product;}));setStockMovements(current=>[...current,...Array.from(invoiceStockQuantities.entries()).map(([productId,quantity])=>({id:'invoice-'+invoice.id+'-'+productId,productId:String(productId),warehouseId:activeWarehouseId,kind:'sale' as const,quantity,unitCost:averageInventoryUnitCost(stockMovements,String(productId),activeWarehouseId),createdAt:new Date().toISOString(),reference:invoice.number,note:lineage.sourceOrderId?'طلب زبون':direct?'فاتورة مباشرة':'فاتورة محولة من عرض'}))]);}
       Alert.alert(tr('تم التحويل'),type==='invoice'?`${tr('تسجلات الفاتورة.')}${appliedCreditCentimes?` ${tr('رصيد سابق مستعمل:')} ${(appliedCreditCentimes/100).toFixed(2)} DH`:''}`:tr(type==='delivery'&&!skipDeliveryIssue?'تسجل سند الخروج وتحدّث المخزون.':'تسجلات الوثيقة.'));
       return true;
     }catch(error){
@@ -1296,6 +1308,16 @@ export default function App() {
         :screen==='عروض الأسعار'||screen==='فاتورة مباشرة'?<QuoteWorkspace language={language} products={products} customers={customers} customerCredits={Object.fromEntries(customerBalances.map(balance=>[balance.customerName,balance.customerCreditCentimes]))} quotes={quotes} initialMode={screen==='فاتورة مباشرة'?'invoice':'quote'} showHistory={screen==='عروض الأسعار'} onSave={(quote)=>setQuotes(v=>[{...quote,number:nextDocumentNumber(numberingPrefixes.quote,v)},...v])} onPdf={exportCommercialPdf} onConvert={convertQuote}/>
        :screen==='الفواتير'||screen==='Bon de sortie'||screen==='فاتورة أولية'||screen==='طلبات الزبناء'?<>
          <Text style={s.section}>{screen==='الفواتير'?tr('الفواتير'):screen==='فاتورة أولية'?tr('فاتورة أولية'):screen==='طلبات الزبناء'?tr('طلبات الزبناء'):tr('سندات الخروج')}</Text>
+         {screen==='طلبات الزبناء'&&<>
+           <Pressable testID="new-standalone-order" style={s.choice} onPress={()=>setShowOrderForm(value=>!value)}>
+             <Text style={s.gold}>{tr(showOrderForm?'إلغاء':'إنشاء طلب زبون')}</Text>
+           </Pressable>
+           {showOrderForm&&<QuoteWorkspace key="standalone-order" language={language} products={products} customers={customers} quotes={[]} initialMode="customer_order" showHistory={false} onSave={()=>{}} onPdf={exportCommercialPdf} onConvert={(...args)=>{
+             const saved=convertQuote(...args);
+             if(saved)setShowOrderForm(false);
+             return saved;
+           }}/>}
+         </>}
          {documents.filter(d=>d.type===documentTypeForScreen).map(d=><View key={d.id} style={s.listItem}>
            <View style={{flex:1}}><Text style={s.itemTitle}>{d.number} • {d.customerName}</Text><Text style={s.itemSub}>{d.date} • {tr(d.status)} • {d.lines.length} {tr('سطر')}</Text>{d.type==='proforma'&&d.validUntil&&<Text style={s.itemSub}>{tr('صالحة إلى غاية:')} {d.validUntil}</Text>}{d.type==='invoice'&&<><Text style={s.itemSub}>{tr('المدفوع:')} {((d.paidCentimes||0)/100).toFixed(2)} DH • {tr('باقي')} {((Math.max(0,Math.round(d.total*100)-(d.paidCentimes||0)-(d.creditedCentimes||0)))/100).toFixed(2)} DH</Text>{dueDateForInvoice(d)&&<Text style={s.itemSub}>{tr('تاريخ الاستحقاق')}: {dueDateForInvoice(d)}</Text>}</>}</View>
           <Text style={s.itemPrice}>{d.total.toFixed(2)} DH</Text>

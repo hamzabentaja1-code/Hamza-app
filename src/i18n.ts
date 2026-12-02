@@ -2,6 +2,9 @@ export type AppLanguage = 'AR' | 'FR';
 export type LayoutDirection = 'rtl' | 'ltr';
 
 const fr: Record<string, string> = {
+  "إنشاء طلب زبون": "Créer une commande client",
+  "حفظ طلب الزبون": "Enregistrer la commande client",
+  "الطلب ملغى.": "La commande est annulée.",
   "إنشاء سند خروج": "Créer un bon de sortie",
   "تحافظ سجل الصندوق القديم. الحركات اللي كتسجل دابا كيبقاو كيتحسبو معاه.": "Le journal de caisse historique est conservé. Les nouveaux mouvements s’y ajoutent.",
   "فواتير الموردين القديمة ما تطابقوش مع سجلات الشراء. البيانات الأصلية ما تبدلاتش.": "Les anciennes factures fournisseurs ne concordent pas avec les achats. Les données d’origine restent intactes.",

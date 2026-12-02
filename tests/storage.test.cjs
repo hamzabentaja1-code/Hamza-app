@@ -447,3 +447,19 @@ test('backup compatibility checks attachment declarations and bytes without stag
   assert.equal(f.storage.size,0);
   assert.equal(f.files.size,0);
 });
+
+test('standalone order lineage survives a snapshot reload and backup alongside quote lineage',async()=>{
+  const f=fixture();
+  const line={productId:5,productName:'Cable',qty:1,unitPrice:25,total:25};
+  const shared={customerName:'Client',total:25,date:'02/12/2026',lines:[line]};
+  const docs=[
+    {...shared,id:19,number:'CMD-0001',type:'customer_order',status:'مؤكد',sourceOrderId:19},
+    {...shared,id:20,number:'FAC-0001',type:'invoice',status:'partially_paid',sourceOrderId:19,paidCentimes:1000},
+    {...shared,id:21,number:'BL-0001',type:'delivery',status:'صادرة',sourceQuoteId:19},
+  ];
+  await f.api.writeAppData({products:[],documents:docs,quotes:[]});
+  assert.deepEqual(JSON.parse(JSON.stringify((await read(f.restart())).documents)),docs);
+  const restored=fixture();
+  await restored.api.restoreBackup(json({products:[],documents:docs,quotes:[]}));
+  assert.deepEqual(JSON.parse(JSON.stringify((await read(restored.restart())).documents)),docs);
+});

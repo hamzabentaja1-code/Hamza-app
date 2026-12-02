@@ -1,4 +1,5 @@
 import type {StockMovement} from '../inventory';
+import {commercialLineageKey,type DocumentLineage} from './document-conversion';
 import type {SaleForReturn} from './sales-returns';
 
 export type ActivityReportRow=[string,string,string,string,number|string,number];
@@ -25,9 +26,8 @@ export function buildActivityReportRows(input:{
 }
 
 type PostedSale = SaleRow & SaleForReturn & {unitPrice:number;paymentMethod?:string};
-type ReportInvoice = {
+type ReportInvoice = DocumentLineage & {
   id:number; type:string; date:string; customerName:string; number:string; total:number;
-  sourceQuoteId?:number;
   lines:ReadonlyArray<{productId?:number;productName:string;qty:number;unitPrice:number;total:number}>;
 };
 
@@ -46,10 +46,12 @@ export function includeInvoicedSales(
   const invoiceIdCounts=new Map<number,number>();
   for(const document of documents)if(document.type==='invoice')invoiceIdCounts.set(document.id,(invoiceIdCounts.get(document.id)??0)+1);
   const recordedIds=new Set(sales.flatMap(sale=>sale.documentId!==undefined?[sale.documentId]:[]));
-  const deliveries=new Map<number,ReportInvoice[]>();
-  for(const document of documents)if(document.type==='delivery'&&document.sourceQuoteId!==undefined){
-    const group=deliveries.get(document.sourceQuoteId)??[];
-    group.push(document);deliveries.set(document.sourceQuoteId,group);
+  const deliveries=new Map<string,ReportInvoice[]>();
+  for(const document of documents)if(document.type==='delivery'){
+    const key=commercialLineageKey(document);
+    if(!key)continue;
+    const group=deliveries.get(key)??[];
+    group.push(document);deliveries.set(key,group);
   }
   const issuesByDocument=new Map<string, StockMovement[]>();
   for(const movement of movements){
@@ -68,7 +70,7 @@ export function includeInvoicedSales(
     const weights=lines.map(line=>Number.isFinite(line.total)?Math.max(0,line.total):0);
     const sum=weights.reduce((n,value)=>n+value,0);
     const counts=new Map<number,number>();
-    const matchingDeliveries=invoice.sourceQuoteId!==undefined?deliveries.get(invoice.sourceQuoteId)??[]:[];
+    const matchingDeliveries=deliveries.get(commercialLineageKey(invoice)??'')??[];
     const invoiceIssues=issuesByDocument.get('invoice:'+invoice.id)??[];
     const deliveryIssues=matchingDeliveries.flatMap(doc=>issuesByDocument.get('delivery:'+doc.id)??[]);
     // If both documents appear to issue stock, if the delivery is ambiguous, or if value is unknown,

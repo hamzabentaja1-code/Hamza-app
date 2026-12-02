@@ -22,7 +22,7 @@ type Props = {
   customerCredits?:Record<string,number>;
   quotes:QuoteRecord[];
   onSave:(quote:QuoteRecord)=>void;
-  initialMode?:'quote'|'invoice';
+  initialMode?:'quote'|'invoice'|'customer_order';
   showHistory?:boolean;
   onPdf:(documentKind:'quote', title:string, customerName:string, lines:string[], total:number, date?:string, photoProductIds?:Array<number|undefined>)=>void;
   onConvert:(quote:QuoteRecord,type:QuoteConversionType,direct?:boolean,applyCredit?:boolean)=>boolean;
@@ -68,7 +68,7 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
     if(!selectedProduct){Alert.alert(tr('اختار المنتج'),tr('حدد المنتج اللي بغيتي تزيد.'));return;}
     const qty=parseQuoteDecimal(quantity,3);
     if(qty===undefined||qty<=0){Alert.alert(tr('كمية غير صحيحة'),tr('دخل كمية أكبر من صفر.'));return;}
-    const priceText=customPrice.trim()?customPrice:resolveDocumentProductPrice(selectedProduct,initialMode).toFixed(2);
+    const priceText=customPrice.trim()?customPrice:resolveDocumentProductPrice(selectedProduct,initialMode==='customer_order'?'quote':initialMode).toFixed(2);
     if(parseQuoteDecimal(priceText,2)===undefined){Alert.alert(tr('ثمن غير صحيح'),tr('دخل ثمن بيع صحيح أو خليه بالثمن الأصلي.'));return;}
     const line={key:nextLineId.current++,productId:selectedProduct.id,productName:selectedProduct.name,qtyText:quantity,priceText};
     setLines(current=>[...current,line]);
@@ -92,7 +92,8 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
       validUntil:initialMode==='quote'&&validity?validity:undefined,
       lines:calculation.lines.map((line,index)=>({productId:lines[index].productId,productName:line.description,qty:line.quantity,unitPrice:line.unitPriceCentimes/100,total:line.lineTotalCentimes/100})),
     };
-    if(initialMode==='invoice') { if(!onConvert(record,'invoice',true,applyCustomerCredit)) return; } else onSave(record);
+    if(initialMode==='quote') onSave(record);
+    else if(!onConvert(record,initialMode,true,applyCustomerCredit)) return;
     setLines([]);setDiscount('0');setNotes('');setValidUntil('');
     if(initialMode==='quote') Alert.alert(tr('تم حفظ عرض السعر'),tr('تقدر دابا تصدره PDF.'));
   };
@@ -102,7 +103,7 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
 
   return <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingBottom:20}}>
     <View style={panel}>
-      <Text style={{color:gold,fontSize:19,fontWeight:'800',marginBottom:12}}>{tr(initialMode==='invoice'?'إنشاء فاتورة متعددة المنتجات':'إنشاء عرض سعر متعدد المنتجات')}</Text>
+      <Text style={{color:gold,fontSize:19,fontWeight:'800',marginBottom:12}}>{tr(initialMode==='invoice'?'إنشاء فاتورة متعددة المنتجات':initialMode==='customer_order'?'إنشاء طلب زبون':'إنشاء عرض سعر متعدد المنتجات')}</Text>
       <Text style={{color:'#CCC',marginBottom:7}}>{tr('الزبون')}</Text>
       <TextInput value={customerSearch} onChangeText={setCustomerSearch} placeholder={tr('بحث عن الزبون بالاسم')} placeholderTextColor="#888" style={input}/>
       {filteredCustomers.map(c=><Pressable key={c.id} onPress={()=>setCustomerId(String(c.id))} style={[choice,customerId===String(c.id)&&active]}><Text style={{color:'#FFF',fontWeight:'700'}}>{c.name}</Text></Pressable>)}
@@ -110,7 +111,7 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
       {initialMode==='invoice'&&selectedCustomer&&availableCreditCentimes>0&&<Pressable onPress={()=>setApplyCustomerCredit(value=>!value)} style={[choice,{borderColor:gold}]}><Text style={{color:'#FFF'}}>{applyCustomerCredit?'☑':'□'} {tr('استعمال رصيد الزبون المتاح')}: {(availableCreditCentimes/100).toFixed(2)} DH</Text></Pressable>}
       <Text style={{color:'#CCC',marginVertical:8}}>{tr('المنتج')}</Text>
       <TextInput value={productSearch} onChangeText={setProductSearch} placeholder={tr('بحث عن المنتج بالاسم')} placeholderTextColor="#888" style={input}/>
-      {filteredProducts.map(p=>{const documentPrice=resolveDocumentProductPrice(p,initialMode);return <Pressable key={p.id} onPress={()=>{setProductId(String(p.id));setCustomPrice(documentPrice.toFixed(2));}} style={[choice,productId===String(p.id)&&active]}><Text style={{color:'#FFF'}}>{p.name} — {documentPrice.toFixed(2)} DH</Text></Pressable>;})}
+      {filteredProducts.map(p=>{const documentPrice=resolveDocumentProductPrice(p,initialMode==='customer_order'?'quote':initialMode);return <Pressable key={p.id} onPress={()=>{setProductId(String(p.id));setCustomPrice(documentPrice.toFixed(2));}} style={[choice,productId===String(p.id)&&active]}><Text style={{color:'#FFF'}}>{p.name} — {documentPrice.toFixed(2)} DH</Text></Pressable>;})}
       {products.length===0&&<Text style={{color:'#999',padding:8}}>{tr('زيد المنتجات أولاً.')}</Text>}
       {selectedProduct&&<TextInput value={customPrice} onChangeText={setCustomPrice} keyboardType="decimal-pad" placeholder={tr('ثمن البيع لهذا العرض (DH)')} placeholderTextColor="#888" style={input}/>}
       <View style={{flexDirection:'row',gap:8}}>
@@ -140,7 +141,7 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
         <Text style={{color:'#DDD',marginTop:5}}>{tr('التخفيض:')} {calculation?money(calculation.discountCentimes):'0.00 DH'}</Text>
         <Text style={{color:gold,fontSize:20,fontWeight:'900',marginTop:7}}>{tr('المجموع النهائي:')} {calculation?money(calculation.totalCentimes):'0.00 DH'}</Text>
       </View>
-      <Pressable onPress={save} style={button}><Text style={{color:'#151515',fontWeight:'900'}}>{tr(initialMode==='invoice'?'إنشاء الفاتورة':'حفظ عرض السعر')}</Text></Pressable>
+      <Pressable testID={initialMode==='customer_order'?'save-standalone-order':undefined} onPress={save} style={button}><Text style={{color:'#151515',fontWeight:'900'}}>{tr(initialMode==='invoice'?'إنشاء الفاتورة':initialMode==='customer_order'?'حفظ طلب الزبون':'حفظ عرض السعر')}</Text></Pressable>
     </View>
     {showHistory&&<><Text style={{color:'#FFF',fontWeight:'800',fontSize:17,marginTop:18,marginBottom:10}}>{tr('عروض الأسعار السابقة')} ({quotes.length})</Text>
     {quotes.map(q=><View key={q.id} style={[panel,{marginBottom:8}]}>

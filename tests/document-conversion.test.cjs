@@ -98,3 +98,58 @@ test('order document links use persisted lineage, independently suppress duplica
   assert.deepEqual(customerOrderLinks(order,[unrelated,invoice,delivery]),{invoice,delivery,canCreateDelivery:false,canCreateInvoice:false});
   assert.deepEqual(customerOrderLinks({...order,status:'ملغى'},[unrelated,invoice]),{invoice,delivery:undefined,canCreateDelivery:false,canCreateInvoice:false});
 });
+
+test('standalone order posts neither stock nor receivables until a downstream document, in both posting orders',()=>{
+  const {customerOrderLinks}=require('../.test-build/domain/commercial-lifecycle.js');
+  const {shouldSkipCommercialStock,planInvoiceStockDeduction}=require('../.test-build/domain/invoice-stock.js');
+  const {includeInvoicedSales}=require('../.test-build/domain/activity-report.js');
+  const {calculateCustomerBalances}=require('../.test-build/domain/customer-balances.js');
+  const {applyPaymentToInvoice}=require('../.test-build/domain/payment-allocation.js');
+  const {warehouseStock}=require('../.test-build/inventory.js');
+  const draft={id:19,productName:'Cable',customerName:'Client',qty:1,unitPrice:26,total:25,discountCentimes:100,
+    lines:[{productId:7,productName:'Cable',qty:1,unitPrice:26,total:26}]};
+  const products=[{id:7,qty:8}];
+  const date='2026-12-02', origin={sourceOrderId:19};
+  const order=convertQuote(draft,'customer_order',[],products,19,date,false,origin).document;
+  assert.equal(order.sourceQuoteId,undefined);
+  assert.deepEqual(calculateCustomerBalances([order]),[]);
+  for(const kinds of [['invoice','delivery'],['delivery','invoice']]){
+    const unrelated=convertQuote({...draft,id:19},'delivery',[],products,44,date).document;
+    const docs=[order,unrelated];
+    const moves=[{id:'opening-7',productId:'7',warehouseId:'w1',kind:'opening',quantity:8,unitCost:12,createdAt:date}];
+    assert.equal(customerOrderLinks(order,docs).delivery,undefined);
+    assert.equal(warehouseStock(moves,'7','w1'),8);
+    let snapshot=products;
+    kinds.forEach((type,index)=>{
+      const skip=shouldSkipCommercialStock(type,origin,docs,moves);
+      assert.equal(skip,index===1);
+      const result=convertQuote(draft,type,docs,snapshot,45+index,date,skip,origin);
+      docs.push(result.document);
+      snapshot=result.updatedProducts;
+      if(!skip){
+        const quantities=planInvoiceStockDeduction(result.document.lines,false);
+        if(type==='invoice')snapshot=snapshot.map(p=>({...p,qty:p.qty-quantities.find(q=>q.productId===p.id).quantity}));
+        movementsFor(result.document,quantities).forEach(move=>moves.push(move));
+      }
+      assert.equal(warehouseStock(moves,'7','w1'),7);
+      assert.equal(snapshot[0].qty,7);
+    });
+    const {invoice,delivery,canCreateInvoice,canCreateDelivery}=customerOrderLinks(order,docs);
+    assert.equal(canCreateInvoice,false);
+    assert.equal(canCreateDelivery,false);
+    assert.equal(delivery.sourceOrderId,19);
+    assert.throws(()=>convertQuote(draft,'invoice',docs,snapshot,99,date,true,origin),/already/);
+    const due=calculateCustomerBalances(docs)[0];
+    assert.equal(due.totalCentimes,2500);
+    const paid=applyPaymentToInvoice(invoice,1000).invoice;
+    assert.equal(calculateCustomerBalances([paid])[0].outstandingCentimes,1500);
+    const invoiceSales=includeInvoicedSales([],docs,moves);
+    assert.equal(invoiceSales[0].total,25);
+    assert.equal(invoiceSales[0].canRestock,true);
+    assert.equal(invoiceSales[0].unitCost,12);
+  }
+  function movementsFor(document,quantities){
+    return quantities.map(q=>({id:document.type+'-'+document.id+'-'+q.productId,productId:String(q.productId),
+      warehouseId:'w1',kind:'sale',quantity:q.quantity,unitCost:12,createdAt:date}));
+  }
+});

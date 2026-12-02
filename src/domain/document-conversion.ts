@@ -19,7 +19,21 @@ export type QuoteForConversion = {
 };
 export type StockProduct = {id:number; qty:number};
 export type DocumentKind = 'invoice'|'delivery'|'proforma'|'customer_order';
-export type ConvertedDocument = {
+export type DocumentLineage = {sourceQuoteId?:number;sourceOrderId?:number};
+
+/** Quote and standalone order IDs live in separate namespaces, even if their numbers collide. */
+export function commercialLineageKey(source:DocumentLineage):string|undefined {
+  if(Number.isSafeInteger(source.sourceOrderId)&&source.sourceOrderId!>0)return 'order:'+source.sourceOrderId;
+  if(Number.isSafeInteger(source.sourceQuoteId)&&source.sourceQuoteId!==0)return 'quote:'+source.sourceQuoteId;
+  return undefined;
+}
+
+export function sameCommercialLineage(a:DocumentLineage,b:DocumentLineage):boolean {
+  const key=commercialLineageKey(a);
+  return key!==undefined&&key===commercialLineageKey(b);
+}
+
+export type ConvertedDocument = DocumentLineage & {
   id:number;
   number:string;
   type:DocumentKind;
@@ -28,13 +42,12 @@ export type ConvertedDocument = {
   discountCentimes?:number;
   date:string;
   status:string;
-  sourceQuoteId:number;
   validUntil?:string;
   notes?:string;
   paymentDelayDays?:number;
   lines:ConversionLine[];
 };
-export type ExistingDocument = {sourceQuoteId:number; type:DocumentKind};
+export type ExistingDocument = DocumentLineage & {type:DocumentKind};
 export type ConversionResult = {
   document:ConvertedDocument;
   updatedProducts:StockProduct[];
@@ -46,9 +59,7 @@ export function isValidIsoDate(value:string):boolean {
   return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
 }
 
-/** Creates a quote-derived document and returns the stock snapshot.
- * Delivery notes post stock once; invoices and pro forma documents never change stock.
- */
+/** Creates a commercial snapshot. The caller owns invoice stock and financial posting. */
 export function convertQuote(
   quote:QuoteForConversion,
   type:DocumentKind,
@@ -57,8 +68,9 @@ export function convertQuote(
   id:number,
   date:string,
   stockAlreadyIssued=false,
+  lineage:DocumentLineage={sourceQuoteId:quote.id},
 ):ConversionResult {
-  if(documents.some(d=>d.sourceQuoteId===quote.id&&d.type===type)) {
+  if(documents.some(d=>sameCommercialLineage(d,lineage)&&d.type===type)) {
     throw new Error('This quote has already been converted to this document type');
   }
   const lines=quote.lines?.length?quote.lines:[];
@@ -92,10 +104,10 @@ export function convertQuote(
     ...(quote.discountCentimes!==undefined?{discountCentimes:quote.discountCentimes}:{}),
     date,
     status:type==='customer_order'?'مؤكد':'صادرة',
-    sourceQuoteId:quote.id,
+    ...lineage,
     ...(type==='proforma'&&quote.validUntil?{validUntil:quote.validUntil}:{}),
     ...(quote.notes?.trim()?{notes:quote.notes.trim()}:{}),
-    lines:documentLines,
+    lines:documentLines.map(line=>({...line})),
   };
   return {document,updatedProducts};
 }

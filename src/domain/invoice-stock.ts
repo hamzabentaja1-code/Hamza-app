@@ -1,3 +1,18 @@
+import {sameCommercialLineage,type DocumentKind,type DocumentLineage} from './document-conversion';
+import type {StockMovement} from '../inventory';
+
+type PostedDocument=DocumentLineage & {id:number;type:DocumentKind};
+
+/** Preserve legacy delivery semantics; invoices only suppress a delivery if they posted actual stock. */
+export function shouldSkipCommercialStock(
+  type:'invoice'|'delivery',lineage:DocumentLineage,documents:readonly PostedDocument[],movements:readonly StockMovement[],
+):boolean {
+  return documents.some(document=>sameCommercialLineage(document,lineage)&&(
+    type==='invoice'?document.type==='delivery':
+      document.type==='invoice'&&movements.some(move=>move.kind==='sale'&&move.id.startsWith('invoice-'+document.id+'-'))
+  ));
+}
+
 export type InvoiceStockLine = {productId:number;qty:number};
 export type InvoiceStockDeduction = {productId:number;quantity:number};
 
