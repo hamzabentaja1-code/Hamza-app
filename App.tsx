@@ -41,7 +41,7 @@ import {canExtendCredit, normalizeCreditTerms, normalizeOpeningBalanceCentimes} 
 import {StockMovement, Warehouse, DEFAULT_WAREHOUSE, normalizeWarehouses, validateWarehouse, warehouseStock, inventoryValue, averageInventoryUnitCost, averageInventoryCostAcrossWarehouses, validateStockDemand, createStockCount, applyStockCount, transferStock} from './src/inventory';
 import {translate, getLayoutDirection} from './src/i18n';
 import {CompanyProfile, EMPTY_COMPANY_PROFILE, normalizeCompanyProfile, PDF_DOCUMENT_KINDS, PDF_TEMPLATE_STYLES, PdfDocumentKind, PdfDocumentTemplate} from './src/company-profile';
-import {buildPdfDocumentHtml,formatPdfAmount,formatPdfDiscountLines,formatPdfProductLine} from './src/pdf-document';
+import {buildPdfDocumentHtml,formatPdfAmount,formatPdfDiscountLines,formatPdfProductLine,outputCommercialPdf,type CommercialPdfAction} from './src/pdf-document';
 import {buildWhatsAppChatUrl} from './src/whatsapp';
 import {normalizeParkedPosSales,parkedCheckoutError,saveParkedPosSale,ParkedPosSale} from './src/domain/pos-parked-sales';
 import {buildCsv, CsvCell} from './src/domain/csv-export';
@@ -431,7 +431,7 @@ export default function App() {
         Alert.alert(tr('تم رد المبلغ'),`${amount.toFixed(2)} DH`);
       }catch(error){Alert.alert(tr('تعذر تسجيل المرتجع'),error instanceof Error?tr(error.message):tr('راجع البيانات وحاول من جديد.'));}
     }}]);
-  const exportSalesReturnPdf=(item:SalesReturnRecord)=>exportCommercialPdf('creditNote',(language==='FR'?'Avoir ':'إشعار دائن ')+item.number,item.customerName,[tr('تاريخ المرتجع:')+' '+item.date,tr('مرجع البيع:')+' '+(item.saleReference??item.saleId),item.productName+' × '+item.qty,tr('سبب المرتجع')+': '+(item.reason||tr('بدون سبب')),tr(item.restocked?'عاد للمخزون':'لم يعد للمخزون'),...(item.historicalAllocation?[tr('توزيع الرصيد من النسخة القديمة')]:[]),tr('المخصوم من دين الفاتورة:')+' '+((item.invoiceAllocations||[]).reduce((sum,allocation)=>sum+allocation.allocatedCentimes,0)/100).toFixed(2)+' DH',...(item.refunds||[]).map(refund=>`${tr('رد نقدي')}: ${(refund.amountCentimes/100).toFixed(2)} DH • ${refund.date}`),tr('رصيد لصالح الزبون:')+' '+((item.unappliedCentimes||0)/100).toFixed(2)+' DH'],item.total,item.date,[undefined,undefined,item.productId]);
+  const exportSalesReturnPdf=(item:SalesReturnRecord,action:CommercialPdfAction='share')=>exportCommercialPdf('creditNote',(language==='FR'?'Avoir ':'إشعار دائن ')+item.number,item.customerName,[tr('تاريخ المرتجع:')+' '+item.date,tr('مرجع البيع:')+' '+(item.saleReference??item.saleId),item.productName+' × '+item.qty,tr('سبب المرتجع')+': '+(item.reason||tr('بدون سبب')),tr(item.restocked?'عاد للمخزون':'لم يعد للمخزون'),...(item.historicalAllocation?[tr('توزيع الرصيد من النسخة القديمة')]:[]),tr('المخصوم من دين الفاتورة:')+' '+((item.invoiceAllocations||[]).reduce((sum,allocation)=>sum+allocation.allocatedCentimes,0)/100).toFixed(2)+' DH',...(item.refunds||[]).map(refund=>`${tr('رد نقدي')}: ${(refund.amountCentimes/100).toFixed(2)} DH • ${refund.date}`),tr('رصيد لصالح الزبون:')+' '+((item.unappliedCentimes||0)/100).toFixed(2)+' DH'],item.total,item.date,[undefined,undefined,item.productId],action);
   const productDeletionState=useRef({products,stockMovements,sales,purchases,quotes,documents,purchaseDocuments,parkedPosSales,salesReturns,editingProductId});
   productDeletionState.current={products,stockMovements,sales,purchases,quotes,documents,purchaseDocuments,parkedPosSales,salesReturns,editingProductId};
   const requestProductDeletion=(id:number)=>{
@@ -1143,21 +1143,32 @@ export default function App() {
       else Alert.alert(tr('PDF جاهز'),file.uri);
     }catch(e){Alert.alert(tr('خطأ'),tr('تعذر إنشاء PDF. تأكد من تثبيت مكتبات expo-print و expo-sharing.'));}
   };
-  const exportCommercialPdf=(documentKind:PdfDocumentKind,title:string,customerName:string,lines:string[],total:number,date?:string,photoProductIds?:Array<number|undefined>)=>{
+  const exportCommercialPdf=(documentKind:PdfDocumentKind,title:string,customerName:string,lines:string[],total:number,documentDate?:string,photoProductIds?:Array<number|undefined>,action:CommercialPdfAction='share')=>{
     const rows=lines.map((text,index)=>{
       const product=products.find(item=>item.id===photoProductIds?.[index]);
       return {text,imageData:product?productPhotos(product)[0]:undefined};
     });
-    if(!rows.some(row=>row.imageData)){void exportPdf(title,customerName,lines,total,date,undefined,documentKind);return;}
+    const run=async(includeImages:boolean)=>{
+      try{
+        const date=documentDate||new Date().toLocaleDateString(language==='AR'?'ar-MA':'fr-MA');
+        const result=await outputCommercialPdf({language,companyProfile,title,customerName,date,lines,total,documentKind,imageRows:rows,includeImages},action,{
+          makeFile:Print.printToFileAsync,openPrint:Print.printAsync,canShare:Sharing.isAvailableAsync,openShare:Sharing.shareAsync,
+        });
+        if(!result.opened)Alert.alert(tr('PDF جاهز'),result.uri);
+      }catch{
+        Alert.alert(tr('خطأ'),tr(action==='print'?'تعذرات طباعة الوثيقة.':'تعذر إنشاء PDF. تأكد من تثبيت مكتبات expo-print و expo-sharing.'));
+      }
+    };
+    if(!rows.some(row=>row.imageData)){void run(false);return;}
     Alert.alert(tr('صور المنتجات في PDF'),title,[
       {text:tr('إلغاء'),style:'cancel'},
-      {text:tr('PDF بلا صور'),onPress:()=>{void exportPdf(title,customerName,lines,total,date,undefined,documentKind);}},
-      {text:tr('PDF بالصور'),onPress:()=>{void exportPdf(title,customerName,lines,total,date,rows,documentKind);}},
+      {text:tr(action==='print'?'طباعة بلا صور':'PDF بلا صور'),onPress:()=>void run(false)},
+      {text:tr(action==='print'?'طباعة بالصور':'PDF بالصور'),onPress:()=>void run(true)},
     ]);
   };
   const documentLabel=(type:CommercialDocument['type'])=>tr(type==='invoice'?'فاتورة':type==='proforma'?'فاتورة أولية':type==='customer_order'?'طلب زبون':'سند خروج');
   const savedDocumentLines=(d:CommercialDocument)=>[...d.lines.map(line=>formatPdfProductLine(line,language)),...formatPdfDiscountLines(d.total,d.discountCentimes,language),...(d.notes?[d.notes]:[]),...(d.type==='invoice'?[tr('المدفوع:')+' '+formatPdfAmount((d.paidCentimes||0)/100,language)+' DH',tr('المخصوم من دين الفاتورة:')+' '+formatPdfAmount((d.creditedCentimes||0)/100,language)+' DH',tr('الباقي:')+' '+formatPdfAmount(Math.max(0,Math.round(d.total*100)-(d.paidCentimes||0)-(d.creditedCentimes||0))/100,language)+' DH']:[]),...(d.type==='proforma'&&d.validUntil?[tr('صالحة إلى غاية:')+' '+d.validUntil]:[])];
-  const exportSavedDocument=(d:CommercialDocument)=>exportCommercialPdf(d.type,documentLabel(d.type)+' '+d.number,d.customerName,savedDocumentLines(d),d.total,d.date,d.lines.map(line=>line.productId));
+  const exportSavedDocument=(d:CommercialDocument,action:CommercialPdfAction='share')=>exportCommercialPdf(d.type,documentLabel(d.type)+' '+d.number,d.customerName,savedDocumentLines(d),d.total,d.date,d.lines.map(line=>line.productId),action);
   const renderCommercialLinks=(lineage:DocumentLineage,excludeId?:number,includeQuote=true,omitOrderActionLinks=false)=>{
     const parent=includeQuote&&lineage.sourceOrderId===undefined?quotes.find(q=>q.id===lineage.sourceQuoteId):undefined;
     const related=relatedCommercialDocuments(lineage,documents,excludeId).filter(doc=>!omitOrderActionLinks||(doc.type!=='invoice'&&doc.type!=='delivery'));
@@ -1451,7 +1462,10 @@ export default function App() {
            <View><Text testID={d.type==='customer_order'?'order-number':d.type==='invoice'?'invoice-number':undefined} style={s.itemTitle}>{d.number} • {d.customerName}</Text><Text testID={d.type==='customer_order'?'order-status':undefined} style={s.itemSub}>{d.date} • {tr(d.status)} • {d.lines.length} {tr('سطر')}</Text>{d.type==='proforma'&&d.validUntil&&<Text style={s.itemSub}>{tr('صالحة إلى غاية:')} {d.validUntil}</Text>}{d.type==='invoice'&&<><Text testID="invoice-payment-balance" style={s.itemSub}>{tr('المدفوع:')} {((d.paidCentimes||0)/100).toFixed(2)} DH • {tr('باقي')} {((Math.max(0,Math.round(d.total*100)-(d.paidCentimes||0)-(d.creditedCentimes||0)))/100).toFixed(2)} DH</Text>{dueDateForInvoice(d)&&<Text style={s.itemSub}>{tr('تاريخ الاستحقاق')}: {dueDateForInvoice(d)}</Text>}</>}</View>
           <Text testID={d.type==='customer_order'?'order-total':d.type==='invoice'?'invoice-total':undefined} style={s.itemPrice}>{d.total.toFixed(2)} DH</Text>
            {renderCustomerOrderActions(d)}
-           <Pressable onPress={()=>exportSavedDocument(d)}><Text style={s.gold}>PDF</Text></Pressable>
+           <View style={[s.row,{gap:8}]}>
+             <Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d)}><Text style={s.gold}>PDF</Text></Pressable>
+             <Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d,'print')}><Text style={s.gold}>{tr('طباعة')}</Text></Pressable>
+           </View>
            {renderCommercialLinks(d,d.id,true,d.type==='customer_order')}
         </View>)}
          {documents.filter(d=>d.type===documentTypeForScreen).length===0&&<Text style={s.empty}>{tr('مازال ما تسجلات حتى وثيقة من هاد النوع.')}</Text>}

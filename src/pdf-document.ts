@@ -14,6 +14,27 @@ export type PdfDocumentInput={
   includeImages?:boolean;
 };
 
+export type CommercialPdfAction='share'|'print';
+
+type CommercialPdfPort={
+  makeFile:(options:{html:string;width:number;height:number})=>Promise<{uri:string}>;
+  openPrint:(options:{uri:string})=>Promise<void>;
+  canShare:()=>Promise<boolean>;
+  openShare:(uri:string,options:{mimeType:string;dialogTitle:string})=>Promise<void>;
+};
+
+/** Both actions use the same A4 generator; the native print option never shares a document. */
+export async function outputCommercialPdf(input:PdfDocumentInput,action:CommercialPdfAction,port:CommercialPdfPort):Promise<{uri:string;opened:boolean}>{
+  const {uri}=await port.makeFile({html:buildPdfDocumentHtml(input),width:595,height:842});
+  if(action==='print'){
+    await port.openPrint({uri});
+    return {uri,opened:true};
+  }
+  if(!await port.canShare())return {uri,opened:false};
+  await port.openShare(uri,{mimeType:'application/pdf',dialogTitle:input.title});
+  return {uri,opened:true};
+}
+
 export const escapePdfHtml=(value:string)=>value
   .replace(/&/g,'&amp;')
   .replace(/</g,'&lt;')

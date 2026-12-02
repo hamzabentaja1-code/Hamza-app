@@ -177,3 +177,33 @@ test('Arabic and French discounted quote and invoice PDF variants explain the fi
   }
   for(const value of [undefined,0,-500,NaN,5.5])assert.deepEqual(formatPdfDiscountLines(61.88,value,'FR'),[]);
 });
+
+test('commercial print and share render the same A4 PDF and use separate native actions',async()=>{
+  const {outputCommercialPdf}=require('../.test-build/pdf-document.js');
+  const uri='file:///test/document.pdf';
+  const calls=[];
+  const port={
+    makeFile:async options=>{calls.push(['make',options]);return {uri};},
+    openPrint:async options=>calls.push(['print',options]),
+    canShare:async()=>{calls.push(['canShare']);return true;},
+    openShare:async(...args)=>calls.push(['share',...args]),
+  };
+  const doc=input({documentKind:'delivery',language:'FR',title:'Bon de sortie BL-81',includeImages:true,imageRows:[{text:'Article',imageData:'data:image/png;base64,AA=='}]});
+  assert.deepEqual(await outputCommercialPdf(doc,'print',port),{uri,opened:true});
+  assert.deepEqual(calls,[['make',{html:buildPdfDocumentHtml(doc),width:595,height:842}],['print',{uri}]]);
+  const printOptions=calls[0][1];
+  calls.length=0;
+  assert.deepEqual(await outputCommercialPdf(doc,'share',port),{uri,opened:true});
+  assert.deepEqual(calls,[['make',printOptions],['canShare'],['share',uri,{mimeType:'application/pdf',dialogTitle:doc.title}]]);
+});
+
+test('missing Android sharing or a native error does not trigger another action',async()=>{
+  const {outputCommercialPdf}=require('../.test-build/pdf-document.js');
+  const uri='file:///test/document.pdf';
+  const against={
+    makeFile:async()=>({uri}),openPrint:async()=>{throw new Error('native print error');},
+    canShare:async()=>false,openShare:async()=>assert.fail('unexpected sharing'),
+  };
+  assert.deepEqual(await outputCommercialPdf(input(),'share',against),{uri,opened:false});
+  await assert.rejects(outputCommercialPdf(input(),'print',against),/native print error/);
+});
