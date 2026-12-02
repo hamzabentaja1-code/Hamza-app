@@ -6,13 +6,14 @@ import type {ArchivedSupplierInvoice} from './src/domain/historical-supplier-inv
 import type {HistoricalSupplierReturn} from './src/domain/historical-supplier-returns';
 import {assertVisitSlot,changeVisitStatus,createFieldVisit,FieldVisit,normalizeFieldVisits,updateFieldVisit,VisitInput,VisitStatus} from './src/domain/field-agenda';
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {SafeAreaView, View, Text, Pressable, ScrollView, TextInput, StyleSheet, Alert, ActivityIndicator, Image, Linking, Modal, unstable_batchedUpdates} from 'react-native';
+import {SafeAreaView, View, Text, Pressable, ScrollView, TextInput, StyleSheet, Alert, ActivityIndicator, Image, Linking, Modal, Platform, unstable_batchedUpdates} from 'react-native';
 import {StatusBar} from 'expo-status-bar';
 import {MAX_BACKUP_BYTES,checkBackupCompatibility,readAppData,writeAppData,createBackup,restoreBackup,exportOriginalBackup} from './src/storage';
 import {appendProductPhoto, productPhotos, removeProductPhoto, serializeProductPhotos} from './src/product-gallery';
 import {fingerprintJpegDataUri} from './src/image-fingerprint';
 import {rankUniqueProductImageMatches} from './src/domain/image-search';
 import * as Print from 'expo-print';
+import * as IntentLauncher from 'expo-intent-launcher';
 import * as Sharing from 'expo-sharing';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImagePicker from 'expo-image-picker';
@@ -1153,8 +1154,22 @@ export default function App() {
         const date=documentDate||new Date().toLocaleDateString(language==='AR'?'ar-MA':'fr-MA');
         const result=await outputCommercialPdf({language,companyProfile,title,customerName,date,lines,total,documentKind,imageRows:rows,includeImages},action,{
           makeFile:Print.printToFileAsync,openPrint:Print.printAsync,canShare:Sharing.isAvailableAsync,openShare:Sharing.shareAsync,
+          openView:async(uri)=>{
+            if(Platform.OS!=='android')return false;
+            try{
+              const data=await FileSystem.getContentUriAsync(uri);
+              // Grant temporary read access only to the selected PDF viewer.
+              await IntentLauncher.startActivityAsync('android.intent.action.VIEW',{
+                data,type:'application/pdf',flags:1,category:'android.intent.category.DEFAULT',
+              });
+              return true;
+            }catch{return false;}
+          },
         });
-        if(!result.opened)Alert.alert(tr('PDF جاهز'),result.uri);
+        if(!result.opened){
+          if(action==='view')Alert.alert(tr('PDF جاهز'),tr('ما قدرناش نحلّو PDF. خاص قارئ PDF فالجهاز.'),[{text:'OK'}]);
+          else Alert.alert(tr('PDF جاهز'),result.uri);
+        }
       }catch{
         Alert.alert(tr('خطأ'),tr(action==='print'?'تعذرات طباعة الوثيقة.':'تعذر إنشاء PDF. تأكد من تثبيت مكتبات expo-print و expo-sharing.'));
       }
@@ -1462,8 +1477,9 @@ export default function App() {
            <View><Text testID={d.type==='customer_order'?'order-number':d.type==='invoice'?'invoice-number':undefined} style={s.itemTitle}>{d.number} • {d.customerName}</Text><Text testID={d.type==='customer_order'?'order-status':undefined} style={s.itemSub}>{d.date} • {tr(d.status)} • {d.lines.length} {tr('سطر')}</Text>{d.type==='proforma'&&d.validUntil&&<Text style={s.itemSub}>{tr('صالحة إلى غاية:')} {d.validUntil}</Text>}{d.type==='invoice'&&<><Text testID="invoice-payment-balance" style={s.itemSub}>{tr('المدفوع:')} {((d.paidCentimes||0)/100).toFixed(2)} DH • {tr('باقي')} {((Math.max(0,Math.round(d.total*100)-(d.paidCentimes||0)-(d.creditedCentimes||0)))/100).toFixed(2)} DH</Text>{dueDateForInvoice(d)&&<Text style={s.itemSub}>{tr('تاريخ الاستحقاق')}: {dueDateForInvoice(d)}</Text>}</>}</View>
           <Text testID={d.type==='customer_order'?'order-total':d.type==='invoice'?'invoice-total':undefined} style={s.itemPrice}>{d.total.toFixed(2)} DH</Text>
            {renderCustomerOrderActions(d)}
-           <View style={[s.row,{gap:8}]}>
-             <Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d)}><Text style={s.gold}>PDF</Text></Pressable>
+           <View style={[s.row,{gap:8,flexWrap:'wrap'}]}>
+             {Platform.OS==='android'&&<Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d,'view')}><Text style={s.gold}>{tr('فتح PDF')}</Text></Pressable>}
+             <Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d)}><Text style={s.gold}>{tr('مشاركة PDF')}</Text></Pressable>
              <Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d,'print')}><Text style={s.gold}>{tr('طباعة')}</Text></Pressable>
            </View>
            {renderCommercialLinks(d,d.id,true,d.type==='customer_order')}

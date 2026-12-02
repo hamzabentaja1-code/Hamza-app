@@ -14,22 +14,24 @@ export type PdfDocumentInput={
   includeImages?:boolean;
 };
 
-export type CommercialPdfAction='share'|'print';
+export type CommercialPdfAction='share'|'print'|'view';
 
 type CommercialPdfPort={
   makeFile:(options:{html:string;width:number;height:number})=>Promise<{uri:string}>;
   openPrint:(options:{uri:string})=>Promise<void>;
+  openView:(uri:string)=>Promise<boolean>;
   canShare:()=>Promise<boolean>;
   openShare:(uri:string,options:{mimeType:string;dialogTitle:string})=>Promise<void>;
 };
 
-/** Both actions use the same A4 generator; the native print option never shares a document. */
+/** All actions use the same A4 generator. Viewing and printing never invoke the share sheet. */
 export async function outputCommercialPdf(input:PdfDocumentInput,action:CommercialPdfAction,port:CommercialPdfPort):Promise<{uri:string;opened:boolean}>{
   const {uri}=await port.makeFile({html:buildPdfDocumentHtml(input),width:595,height:842});
   if(action==='print'){
     await port.openPrint({uri});
     return {uri,opened:true};
   }
+  if(action==='view')return {uri,opened:await port.openView(uri)};
   if(!await port.canShare())return {uri,opened:false};
   await port.openShare(uri,{mimeType:'application/pdf',dialogTitle:input.title});
   return {uri,opened:true};

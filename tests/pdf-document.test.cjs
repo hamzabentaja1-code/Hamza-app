@@ -185,6 +185,7 @@ test('commercial print and share render the same A4 PDF and use separate native 
   const port={
     makeFile:async options=>{calls.push(['make',options]);return {uri};},
     openPrint:async options=>calls.push(['print',options]),
+    openView:async value=>{calls.push(['view',value]);return true;},
     canShare:async()=>{calls.push(['canShare']);return true;},
     openShare:async(...args)=>calls.push(['share',...args]),
   };
@@ -192,6 +193,9 @@ test('commercial print and share render the same A4 PDF and use separate native 
   assert.deepEqual(await outputCommercialPdf(doc,'print',port),{uri,opened:true});
   assert.deepEqual(calls,[['make',{html:buildPdfDocumentHtml(doc),width:595,height:842}],['print',{uri}]]);
   const printOptions=calls[0][1];
+  calls.length=0;
+  assert.deepEqual(await outputCommercialPdf(doc,'view',port),{uri,opened:true});
+  assert.deepEqual(calls,[['make',printOptions],['view',uri]]);
   calls.length=0;
   assert.deepEqual(await outputCommercialPdf(doc,'share',port),{uri,opened:true});
   assert.deepEqual(calls,[['make',printOptions],['canShare'],['share',uri,{mimeType:'application/pdf',dialogTitle:doc.title}]]);
@@ -202,8 +206,9 @@ test('missing Android sharing or a native error does not trigger another action'
   const uri='file:///test/document.pdf';
   const against={
     makeFile:async()=>({uri}),openPrint:async()=>{throw new Error('native print error');},
-    canShare:async()=>false,openShare:async()=>assert.fail('unexpected sharing'),
+    openView:async()=>false,canShare:async()=>false,openShare:async()=>assert.fail('unexpected sharing'),
   };
   assert.deepEqual(await outputCommercialPdf(input(),'share',against),{uri,opened:false});
+  assert.deepEqual(await outputCommercialPdf(input(),'view',against),{uri,opened:false});
   await assert.rejects(outputCommercialPdf(input(),'print',against),/native print error/);
 });

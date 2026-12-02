@@ -1,7 +1,7 @@
 import BarcodeScannerButton from './BarcodeScannerButton';
 import {formatPdfDiscountLines,formatPdfProductLine,type CommercialPdfAction} from './pdf-document';
 import React, {useMemo, useRef, useState} from 'react';
-import {Alert, Pressable, Text, TextInput, View} from 'react-native';
+import {Platform,Alert, Pressable, Text, TextInput, View} from 'react-native';
 import {calculateQuoteDraft,matchDocumentBarcode,parseQuoteDecimal,searchDocumentProducts,type QuoteLineDraft} from './domain/quote-calculator';
 import {isValidIsoDate} from './domain/document-conversion';
 import {translate} from './i18n';
@@ -185,7 +185,7 @@ export default function QuoteWorkspace({language,products,customers,quotes,custo
       <Text style={{color:gold,fontWeight:'900',fontSize:16,marginTop:8}}>{q.total.toFixed(2)} DH</Text>
       {renderLinks?.(q)}
       <View style={{flexDirection:'row',flexWrap:'wrap',gap:8,marginTop:8}}>
-        {(['share','print'] as const).map(action=><Pressable accessibilityRole="button" key={action} onPress={()=>onPdf('quote',tr('عرض السعر')+' '+(q.number||`DEV-${q.id}`),q.customerName,[...(q.lines?.length?q.lines:[q]).map(line=>formatPdfProductLine(line,language)),...formatPdfDiscountLines(q.total,q.discountCentimes,language),...(q.notes?[q.notes]:[]),...(q.validUntil?[tr('صالحة إلى غاية:')+' '+q.validUntil]:[])],q.total,q.date,q.lines?.map(line=>line.productId),action)}  style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{action==='print'?tr('طباعة'):'PDF'}</Text></Pressable> )}
+        {(['view','share','print'] as const).filter(action=>action!=='view'||Platform.OS==='android').map(action=><Pressable accessibilityRole="button" key={action} onPress={()=>onPdf('quote',tr('عرض السعر')+' '+(q.number||`DEV-${q.id}`),q.customerName,[...(q.lines?.length?q.lines:[q]).map(line=>formatPdfProductLine(line,language)),...formatPdfDiscountLines(q.total,q.discountCentimes,language),...(q.notes?[q.notes]:[]),...(q.validUntil?[tr('صالحة إلى غاية:')+' '+q.validUntil]:[])],q.total,q.date,q.lines?.map(line=>line.productId),action)}  style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr(action==='print'?'طباعة':action==='view'?'فتح PDF':'مشاركة PDF')}</Text></Pressable> )}
         {!hasConversion?.(q,'customer_order')&&<Pressable onPress={()=>onConvert(q,'customer_order')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('طلب زبون')}</Text></Pressable>}
         {!hasConversion?.(q,'proforma')&&<Pressable onPress={()=>onConvert(q,'proforma')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('فاتورة أولية')}</Text></Pressable>}
         {!hasConversion?.(q,'delivery')&&<Pressable onPress={()=>onConvert(q,'delivery')} style={{padding:9,borderWidth:1,borderColor:gold,borderRadius:8}}><Text style={{color:gold,fontWeight:'800'}}>{tr('سند خروج')}</Text></Pressable>}
