@@ -20,7 +20,7 @@ test('Arabic PDF output declares RTL Arabic text and readable line direction', (
   assert.match(html,/font-family:"Noto Naskh Arabic", "Noto Sans Arabic", Arial, sans-serif/);
   assert.match(html,/<p class="line" dir="auto">قاطع كهربائي/);
   assert.match(html,/الزبون: زبون/);
-  assert.match(html,/المجموع: 120\.00 DH/);
+  assert.match(html,/المجموع: <bdi dir="ltr" class="total-amount">120\.00 DH<\/bdi>/);
 });
 
 test('French PDF output declares LTR and uses French labels', () => {
@@ -172,7 +172,7 @@ test('Arabic and French discounted quote and invoice PDF variants explain the fi
     const html=buildPdfDocumentHtml(input({language,documentKind,lines,imageRows,includeImages,total:61.88}));
     assert.match(html,language==='FR'?/Sous-total avant remise : 66,88 DH/:/المجموع قبل التخفيض: 66\.88 DH/);
     assert.match(html,language==='FR'?/Remise : 5,00 DH/:/التخفيض: 5\.00 DH/);
-    assert.match(html,language==='FR'?/Total: 61,88 DH/:/المجموع: 61\.88 DH/);
+    assert.match(html,language==='FR'?/Total: 61,88 DH/:/المجموع: <bdi dir="ltr" class="total-amount">61\.88 DH<\/bdi>/);
     assert.equal(html.includes('data:image/png;base64'),includeImages);
   }
   for(const value of [undefined,0,-500,NaN,5.5])assert.deepEqual(formatPdfDiscountLines(61.88,value,'FR'),[]);
