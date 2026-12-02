@@ -60,6 +60,7 @@ This project is an independent implementation of the workflows observed in YanCo
 
 ### Purchases
 - [x] Direct supplier purchase entry updates stock and records initial or partial payment; request-to-order-to-receipt and purchase-linked supplier invoice capture are available
+- [x] A confirmed supplier order can be received in multiple batches, with per-line outstanding quantity, a selected warehouse, a cancelable draft, and exact centime reconciliation to the original order. The same SKU at two prices remains two separate order lines. Posting creates stock and payables only once; attaching a supplier invoice reference does not post again. Domain-tested; Android acceptance pending.
 - [x] Supplier payment records, partial settlements, and purchase-linked credit notes; physical supplier returns reduce both stock and supplier debt, without changing cash or bank balances
 - [x] Purchase document PDF, XLSX, and WhatsApp sharing actions for the document register
 - [x] Purchase history and supplier debt reporting; period-filtered supplier comparison separates purchase totals, quantities, initial payments, settlements and credit notes in UI, PDF and Excel (broader purchase filters remain open)
@@ -115,3 +116,12 @@ This project is an independent implementation of the workflows observed in YanCo
 
 ## Status policy
 A screen appearing is not proof that its controls work. A module is marked complete only after its workflows and acceptance tests pass. No live business data should be copied from the reference account.
+
+
+### Android acceptance: partial supplier receiving
+
+On a fresh synthetic ledger, confirm an order with two lines for the same product: 3 at 10.01 DH with 1.01 DH line discount, and 2 at 21.07 DH with 0.15 DH line discount, plus 2.01 DH global discount. The order total is 69.00 DH.
+
+1. Choose the first warehouse. Save a draft for one of each line. Verify inventory and payable stay unchanged until posting. Cancel, and verify the original quantities are available again. Try a quantity over the balance and ensure no draft is created.
+2. Save and post one of each line using `purchase-receipt-open`, `purchase-receipt-quantity-0`, `purchase-receipt-quantity-1`, `purchase-receipt-save`, and `purchase-receipt-post`. Verify 2 units and 29.80 DH payable. Reopen the app or restore a synthetic backup: the available balances must still be 2 and 1, not merged by product ID.
+3. Receive the remaining 2 and 1 in a second warehouse. Verify warehouse stock 2 and 3, total payable 69.00 DH, and no third receipt available. Export receipt PDF/Excel and verify line amounts and reference metadata. Attach an external supplier invoice to the first receipt; stock and payable must stay unchanged.

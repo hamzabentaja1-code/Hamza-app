@@ -4,16 +4,16 @@ import {recordSupplierReturnCredit,type SupplierAccountPurchase,type SupplierAcc
 
 export type PurchaseKind = "request" | "order" | "receipt" | "supplier_invoice" | "supplier_credit";
 export type PurchaseStatus = "draft" | "confirmed" | "received" | "cancelled";
-export type PurchaseLine = { productId: string; description: string; quantity: number; unitCost: number; discount: number };
+export type PurchaseLine = { productId: string; description: string; quantity: number; unitCost: number; discount: number; receiptPricing?:ReceiptPricing };
 export type SupplierReceiptInvoice={number:string;date:string};
 export type PurchaseDocument = {
   id: string; number: string; kind: PurchaseKind; status: PurchaseStatus;
   supplierId: string; warehouseId?: string; sourceDocumentId?: string;
-  lines: PurchaseLine[]; globalDiscount: number; createdAt: string; dueDate?: string; physicalReturn?: boolean; supplierInvoice?:SupplierReceiptInvoice;
+  lines: PurchaseLine[]; globalDiscount: number; createdAt: string; dueDate?: string; physicalReturn?: boolean; supplierInvoice?:SupplierReceiptInvoice; receiptBatch?:true;
 };
 export type SupplierPayment = { id: string; supplierId: string; amount: number; date: string; method: "cash" | "bank" | "cheque"; reference?: string };
 
-export function createPurchaseDocument(input:{id:string;number:string;kind:PurchaseKind;supplierId:string;warehouseId?:string;sourceDocumentId?:string;physicalReturn?:boolean;lines:PurchaseLine[];globalDiscount?:number;createdAt:string},existing:readonly PurchaseDocument[]=[]):PurchaseDocument{
+export function createPurchaseDocument(input:{id:string;number:string;kind:PurchaseKind;supplierId:string;warehouseId?:string;sourceDocumentId?:string;physicalReturn?:boolean;receiptBatch?:true;lines:PurchaseLine[];globalDiscount?:number;createdAt:string},existing:readonly PurchaseDocument[]=[]):PurchaseDocument{
   const doc:PurchaseDocument={...input,status:'draft',globalDiscount:input.globalDiscount??0,lines:input.lines.map(line=>({...line}))};
   if(!doc.id.trim()||existing.some(item=>item.id===doc.id))throw new Error('معرف وثيقة الشراء فارغ أو مستعمل.');
   if(!doc.number.trim()||existing.some(item=>item.number===doc.number))throw new Error('رقم وثيقة الشراء فارغ أو مستعمل.');
@@ -67,14 +67,169 @@ export function canCreateFullReceipt(orderId:string,documents:readonly PurchaseD
   return !documents.some(doc=>doc.kind==='receipt'&&doc.sourceDocumentId===orderId&&doc.status!=='cancelled');
 }
 
+const receiptConflict='الأمر عندو سند استلام مسجل من قبل.';
+const invalidBatch='راجع الكميات المتبقية وبيانات سند الاستلام.';
+const quantityScale=1_000_000;
+
+type ReceiptPricing={orderLine:number;grossCentimes:number;globalCentimes:number};
+export type ReceiptSelection={orderLine:number;quantity:number};
+
+function quantityUnits(quantity:number){
+  const scale=quantity*quantityScale,units=Math.round(scale);
+  if(!Number.isSafeInteger(units)||units<=0||Math.abs(scale-units)>0.0001)throw new Error(invalidBatch);
+  return units;
+}
+
+function portion(total:number,done:number,maximum:number){
+  return done===maximum?total:Math.round(total*(done/maximum));
+}
+
+function orderPricing(order:PurchaseDocument){
+  let rawSubtotal=0,previous=0;
+  const lines=order.lines.map(line=>{
+    rawSubtotal+=Math.max(0,line.quantity*line.unitCost-line.discount);
+    const cumulative=Math.round(rawSubtotal*100),subtotal=cumulative-previous;
+    previous=cumulative;
+    const gross=Math.max(subtotal,Math.round(line.quantity*line.unitCost*100));
+    if(!Number.isSafeInteger(gross)||!Number.isSafeInteger(cumulative))throw new Error(invalidBatch);
+    return {units:quantityUnits(line.quantity),gross,subtotal,global:0};
+  });
+  const discount=previous-Math.round(purchaseTotals(order).total*100);
+  let running=0,allocated=0;
+  return lines.map(line=>{
+    running+=line.subtotal;
+    const next=previous?portion(discount,running,previous):0;
+    const global=next-allocated;
+    allocated=next;
+    return {...line,global};
+  });
+}
+
+type OrderPricingLine=ReturnType<typeof orderPricing>[number];
+function cumulativePricing(line:OrderPricingLine,units:number){
+  const gross=portion(line.gross,units,line.units);
+  const discount=line.gross?portion(line.gross-line.subtotal,gross,line.gross):0;
+  const global=line.subtotal?portion(line.global,gross-discount,line.subtotal):0;
+  return {gross,discount,global};
+}
+
+function receiptHistory(order:PurchaseDocument,documents:readonly PurchaseDocument[],excludeId?:string){
+  const history=order.lines.map(()=>({units:0,gross:0,discount:0,global:0}));
+  const pricing=orderPricing(order);
+  documents.forEach(receipt=>{
+    if(receipt.kind!=='receipt'||receipt.sourceDocumentId!==order.id||receipt.status==='cancelled'||receipt.id===excludeId)return;
+    // One draft reserves the next batch. Historical full or malformed receipts
+    // conservatively block new receiving instead of being treated as zero.
+    if(receipt.status!=='received'||receipt.receiptBatch!==true)throw new Error(receiptConflict);
+    if(receipt.supplierId!==order.supplierId||!receipt.warehouseId||(order.warehouseId&&receipt.warehouseId!==order.warehouseId))throw new Error(invalidBatch);
+    const seen=new Set<number>();
+    let global=0;
+    receipt.lines.forEach(line=>{
+      const detail=line.receiptPricing;
+      const dest=detail&&history[detail.orderLine];
+      const source=detail&&order.lines[detail.orderLine];
+      if(!detail||!dest||!source||seen.has(detail.orderLine)||source.productId!==line.productId||source.unitCost!==line.unitCost||!validReceiptPricing(detail,line.discount))throw new Error(invalidBatch);
+      seen.add(detail.orderLine);
+      dest.units+=quantityUnits(line.quantity);
+      dest.gross+=detail.grossCentimes;
+      dest.discount+=Math.round(line.discount*100);
+      dest.global+=detail.globalCentimes;
+      global+=detail.globalCentimes;
+    });
+    if(global!==Math.round(receipt.globalDiscount*100))throw new Error(invalidBatch);
+  });
+  history.forEach((item,index)=>{
+    const line=pricing[index],expected=cumulativePricing(line,item.units);
+    if(item.units>line.units||item.gross!==expected.gross||item.discount!==expected.discount||item.global!==expected.global)throw new Error(invalidBatch);
+  });
+  return {pricing,history};
+}
+
+function validReceiptPricing(detail:ReceiptPricing,discount:number){
+  return Number.isSafeInteger(detail.orderLine)&&detail.orderLine>=0&&Number.isSafeInteger(detail.grossCentimes)&&detail.grossCentimes>=0&&
+    Number.isSafeInteger(detail.globalCentimes)&&detail.globalCentimes>=0&&Number.isFinite(discount)&&discount>=0&&
+    Math.round(discount*100)+detail.globalCentimes<=detail.grossCentimes;
+}
+
+export function remainingPurchaseOrderLines(order:PurchaseDocument,documents:readonly PurchaseDocument[]):number[] {
+  if(order.kind!=='order'||order.status!=='confirmed')return [];
+  try{
+    const {pricing,history}=receiptHistory(order,documents);
+    return pricing.map((line,i)=>(line.units-history[i].units)/quantityScale);
+  }catch{return [];}
+}
+
+type ReceiptIdentity={id:string;number:string;createdAt:string;warehouseId:string};
+export function createPartialPurchaseReceipt(orderId:string,selection:readonly ReceiptSelection[],input:ReceiptIdentity,documents:readonly PurchaseDocument[],excludeId?:string):PurchaseDocument {
+  const order=documents.find(doc=>doc.id===orderId&&doc.kind==='order'&&doc.status==='confirmed');
+  if(!order)throw new Error('أكد الوثيقة قبل تحويلها للمرحلة التالية.');
+  if(!input.warehouseId||(order.warehouseId&&input.warehouseId!==order.warehouseId))throw new Error('اختار المخزن قبل إنشاء سند الاستلام.');
+  const {pricing,history}=receiptHistory(order,documents,excludeId);
+  const seen=new Set<number>();
+  let global=0;
+  const lines=[...selection].sort((a,b)=>a.orderLine-b.orderLine).map(({orderLine,quantity})=>{
+    const units=quantityUnits(quantity),line=pricing[orderLine],before=history[orderLine];
+    if(!Number.isInteger(orderLine)||!line||!before||seen.has(orderLine)||units>line.units-before.units)throw new Error(invalidBatch);
+    seen.add(orderLine);
+    const after=cumulativePricing(line,before.units+units);
+    const globalCentimes=after.global-before.global;
+    global+=globalCentimes;
+    return {...order.lines[orderLine],quantity:units/quantityScale,discount:(after.discount-before.discount)/100,
+      receiptPricing:{orderLine,grossCentimes:after.gross-before.gross,globalCentimes}};
+  });
+  return createPurchaseDocument({...input,kind:'receipt',supplierId:order.supplierId,sourceDocumentId:orderId,lines,globalDiscount:global/100,receiptBatch:true},documents.filter(doc=>doc.id!==excludeId));
+}
+
+/** Amounts posted to accounts come from the same centime snapshot shown on the receipt. */
+export function purchaseReceiptLineTotals(doc:PurchaseDocument):number[] {
+  if(doc.receiptBatch===true&&doc.lines.every(line=>line.receiptPricing&&validReceiptPricing(line.receiptPricing,line.discount))){
+    return doc.lines.map(line=>line.receiptPricing!.grossCentimes-Math.round(line.discount*100)-line.receiptPricing!.globalCentimes);
+  }
+  // Historical receipts use their printed total, allocated by cumulative line
+  // subtotal so that rounding can neither understate nor inflate debt.
+  const totals=purchaseTotals(doc),target=Math.round(totals.total*100);
+  let accumulated=0,posted=0;
+  return doc.lines.map((line,index)=>{
+    accumulated+=Math.max(0,line.quantity*line.unitCost-line.discount);
+    const next=index===doc.lines.length-1?target:totals.subtotal?Math.min(target,Math.round(target*(accumulated/totals.subtotal))):0;
+    const share=next-posted;
+    posted=next;
+    return share;
+  });
+}
+
 export function getReceivablePurchaseDocument(receiptId:string,documents:readonly PurchaseDocument[]):PurchaseDocument {
   const receipt=documents.find(doc=>doc.id===receiptId&&doc.kind==='receipt'&&doc.status==='draft');
   if(!receipt)throw new Error('سند الاستلام غير صالح أو مستلم من قبل.');
-  if(receipt.sourceDocumentId&&documents.some(doc=>doc.id!==receiptId&&doc.kind==='receipt'&&doc.status==='received'&&doc.sourceDocumentId===receipt.sourceDocumentId))throw new Error('الأمر عندو سند استلام مسجل من قبل.');
+  if(receipt.receiptBatch===true){
+    if(!receipt.sourceDocumentId||!receipt.lines.every(line=>line.receiptPricing&&validReceiptPricing(line.receiptPricing,line.discount)))throw new Error(invalidBatch);
+    const expected=createPartialPurchaseReceipt(receipt.sourceDocumentId,receipt.lines.map(line=>({orderLine:line.receiptPricing!.orderLine,quantity:line.quantity})),
+      {id:receipt.id,number:receipt.number,warehouseId:receipt.warehouseId??'',createdAt:receipt.createdAt},documents,receipt.id);
+    if(expected.supplierId!==receipt.supplierId||expected.globalDiscount!==receipt.globalDiscount||expected.lines.some((line,i)=>{
+      const actual=receipt.lines[i];
+      return line.productId!==actual.productId||line.quantity!==actual.quantity||line.unitCost!==actual.unitCost||line.discount!==actual.discount||
+        line.receiptPricing?.orderLine!==actual.receiptPricing?.orderLine||line.receiptPricing?.grossCentimes!==actual.receiptPricing?.grossCentimes||line.receiptPricing?.globalCentimes!==actual.receiptPricing?.globalCentimes;
+    }))throw new Error(invalidBatch);
+  }else if(receipt.receiptBatch!==undefined||receipt.lines.some(line=>line.receiptPricing!==undefined)){
+    throw new Error(invalidBatch);
+  }else if(receipt.sourceDocumentId){
+    if(documents.some(doc=>doc.id!==receiptId&&doc.kind==='receipt'&&doc.status==='received'&&doc.sourceDocumentId===receipt.sourceDocumentId))throw new Error(receiptConflict);
+    const order=documents.find(doc=>doc.id===receipt.sourceDocumentId&&doc.kind==='order');
+    if(!order||order.status!=='confirmed'||order.supplierId!==receipt.supplierId||(order.warehouseId&&order.warehouseId!==receipt.warehouseId)||
+      order.globalDiscount!==receipt.globalDiscount||order.lines.length!==receipt.lines.length||order.lines.some((line,i)=>{
+        const saved=receipt.lines[i];
+        return line.productId!==saved.productId||line.quantity!==saved.quantity||line.unitCost!==saved.unitCost||line.discount!==saved.discount;
+      }))throw new Error(invalidBatch);
+  }
   return receipt;
 }
 
 export function purchaseTotals(doc: PurchaseDocument) {
+  if(doc.kind==='receipt'&&doc.receiptBatch===true&&doc.lines.every(line=>line.receiptPricing&&validReceiptPricing(line.receiptPricing,line.discount))){
+    const subtotal=doc.lines.reduce((sum,line)=>sum+line.receiptPricing!.grossCentimes-Math.round(line.discount*100),0);
+    const discount=doc.lines.reduce((sum,line)=>sum+line.receiptPricing!.globalCentimes,0);
+    return {subtotal:subtotal/100,discount:discount/100,total:(subtotal-discount)/100};
+  }
   const subtotal = doc.lines.reduce((sum, line) => sum + Math.max(0, line.quantity * line.unitCost - line.discount), 0);
   const discount = Math.min(subtotal, Math.max(0, doc.globalDiscount));
   return { subtotal, discount, total: Math.max(0, subtotal - discount) };
@@ -89,7 +244,7 @@ export function validatePurchase(doc: PurchaseDocument): string[] {
     if (!line.productId) errors.push(`المنتوج رقم ${i + 1} غير محدد`);
     if (!Number.isFinite(line.quantity) || line.quantity <= 0) errors.push(`الكمية غير صحيحة فالسطر ${i + 1}`);
     if (!Number.isFinite(line.unitCost) || line.unitCost < 0) errors.push(`ثمن الشراء غير صحيح فالسطر ${i + 1}`);
-    if (line.discount < 0 || line.discount > line.quantity * line.unitCost) errors.push(`التخفيض غير صحيح فالسطر ${i + 1}`);
+    if (!Number.isFinite(line.discount) || line.discount < 0 || !(doc.receiptBatch===true&&line.receiptPricing&&validReceiptPricing(line.receiptPricing,line.discount))&&line.discount > line.quantity * line.unitCost) errors.push(`التخفيض غير صحيح فالسطر ${i + 1}`);
   });
   return errors;
 }

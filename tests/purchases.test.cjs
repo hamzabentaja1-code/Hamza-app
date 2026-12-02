@@ -142,3 +142,79 @@ test('a second full receipt cannot post stock and debt again even if an older ba
   assert.throws(()=>getReceivablePurchaseDocument('r2',[order,posted,oldDuplicate]),/من قبل/u);
   assert.equal(getReceivablePurchaseDocument('r1',[order,first]),first);
 });
+
+const {createPartialPurchaseReceipt,remainingPurchaseOrderLines,purchaseReceiptLineTotals,getReceivablePurchaseDocument,saveSupplierReceiptInvoice}=require('../.test-build/purchases.js');
+const makeReceiptInput=(id,warehouseId='w1')=>({id,number:'BR-'+id,warehouseId,createdAt:'2026-12-02T05:25:00Z'});
+const pick=(orderLine,quantity)=>({orderLine,quantity});
+
+test('two batches on duplicate SKUs post exact cents and retain stable source positions through restore',()=>{
+  const order=changePurchaseStatus(create('order','batch',{lines:[{...line,quantity:3,unitCost:10.01,discount:1.01},{...line,quantity:2,unitCost:21.07,discount:.15}],globalDiscount:2.01}),'confirmed');
+  const first=createPartialPurchaseReceipt(order.id,[pick(1,1),pick(0,1)],makeReceiptInput('batch-first'),[order]);
+  assert.deepEqual(first.lines.map(l=>l.receiptPricing.orderLine),[0,1]);
+  assert.deepEqual(first.lines.map(l=>l.unitCost),[10.01,21.07]);
+  assert.equal(getReceivablePurchaseDocument(first.id,[order,first]),first);
+  assert.deepEqual(remainingPurchaseOrderLines(order,[order,first]),[]);
+  const firstPosted=changePurchaseStatus(first,'received');
+  const restored=normalizePurchaseDocuments(JSON.parse(JSON.stringify([order,firstPosted])));
+  assert.deepEqual(remainingPurchaseOrderLines(order,restored),[2,1]);
+  const second=createPartialPurchaseReceipt(order.id,[pick(0,2),pick(1,1)],makeReceiptInput('batch-second','w2'),restored);
+  assert.deepEqual(purchaseReceiptLineTotals(first),[940,2040]);
+  assert.deepEqual(purchaseReceiptLineTotals(second),[1880,2040]);
+  assert.deepEqual(second.lines.map(l=>l.quantity),[2,1]);
+  assert.equal(purchaseReceiptLineTotals(first).concat(purchaseReceiptLineTotals(second)).reduce((a,b)=>a+b),Math.round(purchaseTotals(order).total*100));
+  assert.equal(getReceivablePurchaseDocument(second.id,[...restored,second]),second);
+  const both=[...restored,changePurchaseStatus(second,'received')];
+  assert.deepEqual(remainingPurchaseOrderLines(order,both),[0,0]);
+  assert.throws(()=>createPartialPurchaseReceipt(order.id,[pick(1,1)],makeReceiptInput('excess'),both));
+  const updated=saveSupplierReceiptInvoice(both,first.id,{number:'F-123',date:'2026-12-03'});
+  assert.deepEqual(purchaseReceiptLineTotals(updated.find(doc=>doc.id===first.id)),purchaseReceiptLineTotals(first));
+  assert.deepEqual(remainingPurchaseOrderLines(order,updated),[0,0]);
+});
+
+test('partial drafts reserve one batch and cancellation, over-receipt, legacy and stale or altered postings are safe',()=>{
+  const order=changePurchaseStatus(create('order','guard-order',{warehouseId:'w1'}),'confirmed');
+  const first=createPartialPurchaseReceipt(order.id,[pick(0,1)],makeReceiptInput('guard-first'),[order]);
+  assert.throws(()=>createPartialPurchaseReceipt(order.id,[pick(0,1)],makeReceiptInput('other'),[order,first]),/من قبل/);
+  assert.throws(()=>createPartialPurchaseReceipt(order.id,[pick(0,1)],makeReceiptInput('wrong','other'),[order]),/المخزن/);
+  for(const selections of [[pick(0,3)],[pick(0,1),pick(0,1)],[pick(0,-1)],[pick(0,.0000001)],[pick(1,1)],[]]){
+    assert.throws(()=>createPartialPurchaseReceipt(order.id,selections,makeReceiptInput('invalid'),[order]));
+  }
+  const cancelled=changePurchaseStatus(first,'cancelled');
+  assert.deepEqual(remainingPurchaseOrderLines(order,[order,cancelled]),[2]);
+  const second=createPartialPurchaseReceipt(order.id,[pick(0,2)],makeReceiptInput('guard-second'),[order,cancelled]);
+  assert.equal(getReceivablePurchaseDocument(second.id,[order,cancelled,second]),second);
+  assert.throws(()=>getReceivablePurchaseDocument(second.id,[changePurchaseStatus(order,'cancelled'),second]));
+  assert.throws(()=>getReceivablePurchaseDocument(second.id,[order,{...second,warehouseId:'other'}]));
+  assert.throws(()=>getReceivablePurchaseDocument(second.id,[order,{...second,globalDiscount:.01}]));
+  assert.throws(()=>getReceivablePurchaseDocument(second.id,[order,{...second,lines:[{...second.lines[0],receiptPricing:{...second.lines[0].receiptPricing,globalCentimes:1}}]}]));
+  const full=changePurchaseStatus(convertPurchaseDocument(order,'receipt',makeReceiptInput('legacy'),[order]),'received');
+  assert.throws(()=>getReceivablePurchaseDocument(second.id,[order,full,second]),/من قبل/);
+  assert.deepEqual(remainingPurchaseOrderLines(order,[order,full]),[]);
+  const corrupted=changePurchaseStatus({...first,lines:first.lines.map(l=>({...l,receiptPricing:undefined}))},'received');
+  assert.deepEqual(remainingPurchaseOrderLines(order,normalizePurchaseDocuments([order,corrupted])),[]);
+});
+
+test('small fractional receipts preserve all nominal cents without a negative line posting',()=>{
+  for(let cents=1;cents<41;cents++){
+    const order=changePurchaseStatus(create('order','fraction-'+cents,{lines:[{...line,quantity:.6,unitCost:cents/100,discount:cents*.002},{...line,quantity:.3,unitCost:cents/300,discount:0}],globalDiscount:cents*.001}),'confirmed');
+    const docs=[order],amounts=[];
+    for(let i=0;i<3;i++){
+      const draft=createPartialPurchaseReceipt(order.id,[pick(0,.2),pick(1,.1)],makeReceiptInput('f-'+i),docs);
+      assert.equal(getReceivablePurchaseDocument(draft.id,[...docs,draft]),draft);
+      const lineTotals=purchaseReceiptLineTotals(draft);
+      assert.ok(lineTotals.every(value=>Number.isSafeInteger(value)&&value>=0));
+      assert.equal(lineTotals.reduce((a,b)=>a+b),Math.round(purchaseTotals(draft).total*100));
+      amounts.push(...lineTotals);
+      docs.push(changePurchaseStatus(draft,'received'));
+    }
+    assert.deepEqual(remainingPurchaseOrderLines(order,docs),[0,0]);
+    assert.equal(amounts.reduce((a,b)=>a+b),Math.round(purchaseTotals(order).total*100));
+  }
+});
+
+test('legacy receipt postings match the displayed total even with small global discounts and tiny final lines',()=>{
+  const receipt=create('receipt','legacy-round',{warehouseId:'w1',lines:[...Array.from({length:6},()=>({...line,quantity:1,unitCost:.01,discount:0})),{...line,quantity:1,unitCost:.001,discount:0}],globalDiscount:.04});
+  const ledger=purchaseReceiptLineTotals(receipt);
+  assert.ok(ledger.every(value=>Number.isSafeInteger(value)&&value>=0));
+  assert.equal(ledger.reduce((a,b)=>a+b),Math.round(purchaseTotals(receipt).total*100));
+});

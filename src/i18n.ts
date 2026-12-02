@@ -2,6 +2,10 @@ export type AppLanguage = 'AR' | 'FR';
 export type LayoutDirection = 'rtl' | 'ltr';
 
 const fr: Record<string, string> = {
+  "راجع الكميات المتبقية وبيانات سند الاستلام.": "Vérifiez les quantités restantes et les données du bon de réception.",
+  "الكمية المتبقية للاستلام": "Reste à recevoir",
+  "الكمية المستلمة دابا": "Quantité reçue maintenant",
+  "ملأ الكميات المتبقية": "Remplir avec les quantités restantes",
   "خاص سند استلام مؤكد.": "Sélectionnez un bon de réception validé.",
   "دخل رقم الفاتورة وتاريخ صحيح.": "Saisissez le numéro et une date de facture valide.",
   "رقم الفاتورة مسجل عند هاد المورد.": "Ce numéro de facture est déjà enregistré pour ce fournisseur.",
