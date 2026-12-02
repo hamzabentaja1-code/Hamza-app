@@ -1,0 +1,16 @@
+appId: com.hamza.app
+---
+- extendedWaitUntil:
+    visible:
+      id: hamza-home
+    timeout: 30000
+- tapOn:
+    id: hamza-home
+- scrollUntilVisible:
+    element:
+      id: ${MODULE_ID}
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: ${MODULE_ID}

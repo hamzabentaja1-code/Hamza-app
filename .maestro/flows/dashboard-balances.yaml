@@ -1,0 +1,20 @@
+appId: com.hamza.app
+---
+- tapOn:
+    id: hamza-home
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-stock-value
+    direction: DOWN
+    timeout: 30000
+- assertVisible:
+    id: hamza-dashboard-stock-value
+    text: ".* ${STOCK_VALUE} DH"
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-supplier-debt
+    direction: DOWN
+    timeout: 30000
+- assertVisible:
+    id: hamza-dashboard-supplier-debt
+    text: ".* ${SUPPLIER_DEBT} DH"

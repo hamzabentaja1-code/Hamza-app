@@ -1,0 +1,379 @@
+appId: com.hamza.app
+---
+# Runs only on the disposable release emulator, never on a user device.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: hamza-language-subtitle
+    timeout: 90000
+- tapOn:
+    id: hamza-toggle-language
+- assertVisible: Gestion commerciale
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-products"
+- tapOn:
+    id: hamza-product-name
+- inputText: "CI Supplier Cable"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "hamza-product-price"
+- inputText: "25"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "hamza-save-product"
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-suppliers"
+- tapOn:
+    id: hamza-supplier-name
+- inputText: "CI Supplier Parts"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "hamza-save-supplier"
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-stock"
+- tapOn:
+    id: hamza-warehouse-name
+- inputText: "CI Annex"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "hamza-save-warehouse"
+- assertVisible: "CI Annex"
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-purchase-documents"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-kind-order"
+- tapOn: "CI Supplier Parts"
+- tapOn: "CI Supplier Cable"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-line-quantity"
+- eraseText
+- inputText: "3"
+- hideKeyboard
+- tapOn:
+    id: purchase-line-cost
+- eraseText
+- inputText: "10.01"
+- hideKeyboard
+- tapOn:
+    id: purchase-line-discount
+- eraseText
+- inputText: "1.01"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-add-line"
+- scrollUntilVisible:
+    element:
+      text: "CI Supplier Cable"
+    direction: UP
+    timeout: 30000
+- tapOn: "CI Supplier Cable"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-line-quantity"
+- eraseText
+- inputText: "2"
+- hideKeyboard
+- tapOn:
+    id: purchase-line-cost
+- eraseText
+- inputText: "21.07"
+- hideKeyboard
+- tapOn:
+    id: purchase-line-discount
+- eraseText
+- inputText: "0.15"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-add-line"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-global-discount"
+- eraseText
+- inputText: "2.01"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-save-order"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "hamza-purchase-confirm-order"
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-purchase-documents"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-open"
+# Reject over-receiving without closing or creating a draft.
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-quantity-0"
+- inputText: "4"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-save"
+- assertVisible: "Vérifiez les quantités restantes et les données du bon de réception."
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-purchase-documents"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-open"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-quantity-0"
+- inputText: "1"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-quantity-1"
+- inputText: "1"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-save"
+- runFlow:
+    file: flows/dashboard-balances.yaml
+    env:
+      STOCK_VALUE: "0[.]00"
+      SUPPLIER_DEBT: "0[.]00"
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-purchase-documents"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-cancel"
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-purchase-documents"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-open"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-quantity-0"
+- inputText: "1"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-quantity-1"
+- inputText: "1"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-save"
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-purchase-documents"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-post"
+- assertVisible: "Total: 29[.]80 DH"
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: flows/dashboard-balances.yaml
+    env:
+      STOCK_VALUE: "50[.]00"
+      SUPPLIER_DEBT: "29[.]80"
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible:
+      text: Gestion commerciale
+    timeout: 30000
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-purchase-documents"
+- scrollUntilVisible:
+    element:
+      id: purchase-receipt-remaining-0
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: purchase-receipt-remaining-0
+    text: ".*: 2"
+- scrollUntilVisible:
+    element:
+      id: purchase-receipt-remaining-1
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: purchase-receipt-remaining-1
+    text: ".*: 1"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-open"
+- scrollUntilVisible:
+    element:
+      text: "CI Annex"
+    direction: DOWN
+    timeout: 30000
+- tapOn: "CI Annex"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-fill"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-save"
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-purchase-documents"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "purchase-receipt-post"
+- assertVisible: "Total: 39[.]20 DH"
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: flows/dashboard-balances.yaml
+    env:
+      STOCK_VALUE: "125[.]00"
+      SUPPLIER_DEBT: "69[.]00"
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-purchase-documents"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "receipt-invoice-edit"
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "receipt-invoice-number"
+- inputText: "CI-INV-72"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "receipt-invoice-date"
+- inputText: "2026-12-02"
+- hideKeyboard
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: "receipt-invoice-save"
+- assertVisible: "La référence de la facture fournisseur a été enregistrée."
+- tapOn:
+    id: android:id/button1
+- scrollUntilVisible:
+    element:
+      id: receipt-invoice-reference
+    direction: UP
+    timeout: 30000
+- assertVisible:
+    id: receipt-invoice-reference
+    text: ".*CI-INV-72.*"
+- scrollUntilVisible:
+    element:
+      id: purchase-receipt-complete
+    direction: DOWN
+    timeout: 30000
+- assertVisible:
+    id: purchase-receipt-complete
+- runFlow:
+    file: flows/dashboard-balances.yaml
+    env:
+      STOCK_VALUE: "125[.]00"
+      SUPPLIER_DEBT: "69[.]00"
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: "hamza-module-stock"
+- tapOn:
+    id: hamza-main-warehouse
+- scrollUntilVisible:
+    element:
+      id: hamza-stock-recorded-quantity
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-stock-recorded-quantity
+    text: ".*: 2 •.*"
+- scrollUntilVisible:
+    element:
+      id: hamza-other-warehouse
+    direction: UP
+    timeout: 30000
+- tapOn:
+    id: hamza-other-warehouse
+- scrollUntilVisible:
+    element:
+      id: hamza-stock-recorded-quantity
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-stock-recorded-quantity
+    text: ".*: 3 •.*"
+# Switch to Arabic and verify the balance still matches on the same ledger.
+- tapOn:
+    id: hamza-toggle-language
+- assertVisible: "تسيير تجاري"
+- runFlow:
+    file: flows/dashboard-balances.yaml
+    env:
+      STOCK_VALUE: "125[.]00"
+      SUPPLIER_DEBT: "69[.]00"

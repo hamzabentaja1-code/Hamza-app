@@ -1,0 +1,10 @@
+appId: com.hamza.app
+---
+- scrollUntilVisible:
+    element:
+      id: ${TARGET_ID}
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- tapOn:
+    id: ${TARGET_ID}

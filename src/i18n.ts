@@ -2,6 +2,7 @@ export type AppLanguage = 'AR' | 'FR';
 export type LayoutDirection = 'rtl' | 'ltr';
 
 const fr: Record<string, string> = {
+  "تسلمات الكمية كاملة": "Quantités entièrement réceptionnées",
   "راجع الكميات المتبقية وبيانات سند الاستلام.": "Vérifiez les quantités restantes et les données du bon de réception.",
   "الكمية المتبقية للاستلام": "Reste à recevoir",
   "الكمية المستلمة دابا": "Quantité reçue maintenant",

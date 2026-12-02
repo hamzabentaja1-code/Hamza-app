@@ -64,7 +64,7 @@ This project is an independent implementation of the workflows observed in YanCo
 - [x] Supplier payment records, partial settlements, and purchase-linked credit notes; physical supplier returns reduce both stock and supplier debt, without changing cash or bank balances
 - [x] Purchase document PDF, XLSX, and WhatsApp sharing actions for the document register
 - [x] Purchase history and supplier debt reporting; period-filtered supplier comparison separates purchase totals, quantities, initial payments, settlements and credit notes in UI, PDF and Excel (broader purchase filters remain open)
-- [x] Link/convert purchase requests to orders and multi-line full receipts. Each full receipt posts stock and supplier debt once. Save a supplier invoice number and date against a received receipt, including PDF and Excel, without reposting debt or stock. Partial receipt selection and exact Android acceptance remain open.
+- [x] Link/convert purchase requests to orders and multi-line full receipts. Each full receipt posts stock and supplier debt once. Save a supplier invoice number and date against a received receipt, including PDF and Excel, without reposting debt or stock. The partial receipt flow also has an offline Maestro scenario on the completion branch; it is not native evidence until run.
 
 ### Cash, payments and banking
 - [x] Manual expenses with cash/card/bank payment
