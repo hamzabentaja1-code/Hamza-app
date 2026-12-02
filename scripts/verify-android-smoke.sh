@@ -68,7 +68,30 @@ adb shell cmd connectivity airplane-mode enable >/dev/null
 adb shell svc wifi disable >/dev/null
 test "$(adb shell settings get global airplane_mode_on | tr -d '\r\n')" = 1
 test "$(adb shell settings get global wifi_on | tr -d '\r\n')" = 0
-maestro test .maestro/smoke.yaml
-maestro test .maestro/supplier-receipts.yaml
-maestro test .maestro/customer-orders-ar.yaml
-maestro test .maestro/customer-orders-fr.yaml
+# Each flow resets only this disposable emulator. Continue after a failed assertion
+# so a translation problem cannot hide stock/payment failures in later flows.
+failed=0
+for flow in smoke supplier-receipts customer-orders-ar customer-orders-fr; do
+  printf '\n=== %s ===\n' "$flow"
+  if maestro test ".maestro/$flow.yaml"; then
+    printf 'PASS: %s\n' "$flow"
+  else
+    printf 'FAIL: %s\n' "$flow" >&2
+    failed=1
+    # Print just the language controls from the synthetic UI, not the whole
+    # screen or any raw APK/diagnostic artifact.
+    if adb shell uiautomator dump /data/local/tmp/hamza-ui.xml >/dev/null; then
+      adb exec-out cat /data/local/tmp/hamza-ui.xml | python3 -c '
+import sys
+from xml.etree import ElementTree
+for node in ElementTree.parse(sys.stdin).iter("node"):
+    ident = node.get("resource-id", "").rsplit("/", 1)[-1]
+    label = node.get("text", "")
+    if ident in ("hamza-toggle-language", "hamza-language-subtitle", "hamza-home") or label in ("تسيير تجاري", "Gestion commerciale"):
+        print(ident, repr(label), repr(node.get("content-desc")), node.get("bounds"))
+' || true
+      adb shell rm -f /data/local/tmp/hamza-ui.xml || true
+    fi
+  fi
+done
+exit "$failed"
