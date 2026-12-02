@@ -1,13 +1,15 @@
+import {isValidIsoDate} from './domain/document-conversion';
 import {StockMovement,warehouseStock} from './inventory';
 import {recordSupplierReturnCredit,type SupplierAccountPurchase,type SupplierAccountPayment} from './supplier-account';
 
 export type PurchaseKind = "request" | "order" | "receipt" | "supplier_invoice" | "supplier_credit";
 export type PurchaseStatus = "draft" | "confirmed" | "received" | "cancelled";
 export type PurchaseLine = { productId: string; description: string; quantity: number; unitCost: number; discount: number };
+export type SupplierReceiptInvoice={number:string;date:string};
 export type PurchaseDocument = {
   id: string; number: string; kind: PurchaseKind; status: PurchaseStatus;
   supplierId: string; warehouseId?: string; sourceDocumentId?: string;
-  lines: PurchaseLine[]; globalDiscount: number; createdAt: string; dueDate?: string; physicalReturn?: boolean;
+  lines: PurchaseLine[]; globalDiscount: number; createdAt: string; dueDate?: string; physicalReturn?: boolean; supplierInvoice?:SupplierReceiptInvoice;
 };
 export type SupplierPayment = { id: string; supplierId: string; amount: number; date: string; method: "cash" | "bank" | "cheque"; reference?: string };
 
@@ -36,8 +38,40 @@ export function normalizePurchaseDocuments(value:unknown):PurchaseDocument[]{
     if(candidate.status==='received'&&!candidate.warehouseId)return [];
     if(candidate.physicalReturn!==undefined&&(candidate.kind!=='supplier_credit'||typeof candidate.physicalReturn!=='boolean'||candidate.physicalReturn&&(!candidate.warehouseId||!candidate.sourceDocumentId?.trim())))return [];
     ids.add(candidate.id);numbers.add(candidate.number);
-    return [{...candidate,lines:candidate.lines.map(line=>({...line}))}];
+    const {supplierInvoice,...rest}=candidate;
+    const invoice=candidate.kind==='receipt'&&candidate.status==='received'?parseSupplierReceiptInvoice(supplierInvoice):undefined;
+    return [{...rest,lines:candidate.lines.map(line=>({...line})),...(invoice?{supplierInvoice:invoice}:{})}];
   });
+}
+
+function parseSupplierReceiptInvoice(value:unknown):SupplierReceiptInvoice|undefined {
+  if(!value||typeof value!=='object')return undefined;
+  const {number,date}=value as Partial<SupplierReceiptInvoice>;
+  if(typeof number!=='string'||typeof date!=='string')return undefined;
+  const clean=number.trim(),issued=date.trim();
+  return clean&&clean.length<=100&&isValidIsoDate(issued)?{number:clean,date:issued}:undefined;
+}
+
+/** Document metadata only: receiving is the one action responsible for posting inventory and debt. */
+export function saveSupplierReceiptInvoice(documents:readonly PurchaseDocument[],receiptId:string,input:SupplierReceiptInvoice):PurchaseDocument[]{
+  const receipt=documents.find(doc=>doc.id===receiptId&&doc.kind==='receipt'&&doc.status==='received');
+  if(!receipt)throw new Error('خاص سند استلام مؤكد.');
+  const invoice=parseSupplierReceiptInvoice(input);
+  if(!invoice)throw new Error('دخل رقم الفاتورة وتاريخ صحيح.');
+  const key=(number:string)=>number.normalize('NFKC').toLowerCase().trim();
+  if(documents.some(doc=>doc.id!==receiptId&&doc.kind==='receipt'&&doc.status==='received'&&doc.supplierId===receipt.supplierId&&doc.supplierInvoice&&key(doc.supplierInvoice.number)===key(invoice.number)))throw new Error('رقم الفاتورة مسجل عند هاد المورد.');
+  return documents.map(doc=>doc.id===receiptId?{...doc,supplierInvoice:invoice}:doc);
+}
+
+export function canCreateFullReceipt(orderId:string,documents:readonly PurchaseDocument[]):boolean {
+  return !documents.some(doc=>doc.kind==='receipt'&&doc.sourceDocumentId===orderId&&doc.status!=='cancelled');
+}
+
+export function getReceivablePurchaseDocument(receiptId:string,documents:readonly PurchaseDocument[]):PurchaseDocument {
+  const receipt=documents.find(doc=>doc.id===receiptId&&doc.kind==='receipt'&&doc.status==='draft');
+  if(!receipt)throw new Error('سند الاستلام غير صالح أو مستلم من قبل.');
+  if(receipt.sourceDocumentId&&documents.some(doc=>doc.id!==receiptId&&doc.kind==='receipt'&&doc.status==='received'&&doc.sourceDocumentId===receipt.sourceDocumentId))throw new Error('الأمر عندو سند استلام مسجل من قبل.');
+  return receipt;
 }
 
 export function purchaseTotals(doc: PurchaseDocument) {
@@ -81,6 +115,7 @@ export function convertPurchaseDocument(source:PurchaseDocument,kind:PurchaseKin
   if(!allowed)throw new Error('تحويل وثيقة الشراء للمرحلة المطلوبة غير مسموح.');
   if(source.status!=='confirmed')throw new Error('أكد الوثيقة قبل تحويلها للمرحلة التالية.');
   if(kind==='receipt'&&!input.warehouseId)throw new Error('اختار المخزن قبل إنشاء سند الاستلام.');
+  if(kind==='receipt'&&!canCreateFullReceipt(source.id,existing))throw new Error('الأمر عندو سند استلام مسجل من قبل.');
   return createPurchaseDocument({id:input.id,number:input.number,kind,supplierId:source.supplierId,warehouseId:input.warehouseId,sourceDocumentId:source.id,lines:source.lines,globalDiscount:source.globalDiscount,createdAt:input.createdAt},existing);
 }
 

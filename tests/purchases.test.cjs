@@ -104,3 +104,41 @@ test('supplier returns count archived and confirmed quantity and reject excess s
   assert.throws(()=>stageSupplierReturn({...input,document:{...document,globalDiscount:1}}),/قيمة الشراء/);
   assert.throws(()=>stageSupplierReturn({...input,movements:[]}),/ما كافيش/);
 });
+
+test('supplier invoice references attach to a whole received receipt without changing its accounting snapshot',()=>{
+  const {saveSupplierReceiptInvoice}=require('../.test-build/purchases.js');
+  const multi=[line,{productId:'p2',description:'Cable',quantity:3,unitCost:2.5,discount:0}];
+  const draft=create('receipt','r1',{warehouseId:'w1',lines:multi,globalDiscount:2});
+  const receipt=changePurchaseStatus(draft,'received');
+  const sameSupplier={...receipt,id:'r2',number:'PO-r2'};
+  const otherSupplier={...receipt,id:'r3',number:'PO-r3',supplierId:'s2'};
+  const input={number:' FA-007 ',date:'2026-12-02'};
+  assert.throws(()=>saveSupplierReceiptInvoice([draft],'r1',input),/استلام مؤكد/u);
+  assert.throws(()=>saveSupplierReceiptInvoice([receipt],'r1',{...input,date:'2026-02-30'}),/تاريخ صحيح/u);
+  const linked=saveSupplierReceiptInvoice([receipt,sameSupplier,otherSupplier],'r1',input);
+  assert.equal(receipt.supplierInvoice,undefined);
+  assert.equal(linked[0].supplierInvoice.number,'FA-007');
+  assert.deepEqual(linked[0].lines,receipt.lines);
+  assert.equal(purchaseTotals(linked[0]).total,195.5);
+  assert.equal(linked[0].status,'received');
+  assert.deepEqual(normalizePurchaseDocuments(JSON.parse(JSON.stringify(linked))),linked);
+  assert.throws(()=>saveSupplierReceiptInvoice(linked,'r2',{...input,number:'ｆａ-007'}),/مسجل/u);
+  assert.doesNotThrow(()=>saveSupplierReceiptInvoice(linked,'r3',input));
+  assert.doesNotThrow(()=>saveSupplierReceiptInvoice(linked,'r1',{...input,date:'2026-12-03'}));
+  assert.equal(normalizePurchaseDocuments([{...receipt,supplierInvoice:{number:'',date:'0'}}])[0].supplierInvoice,undefined);
+});
+
+test('a second full receipt cannot post stock and debt again even if an older backup already has both drafts',()=>{
+  const {getReceivablePurchaseDocument,canCreateFullReceipt}=require('../.test-build/purchases.js');
+  const order=changePurchaseStatus(create('order','o'),'confirmed');
+  const extra={id:'r1',number:'REC-1',warehouseId:'w1',createdAt:'2026-12-02'};
+  const first=convertPurchaseDocument(order,'receipt',extra,[order]);
+  assert.equal(canCreateFullReceipt(order.id,[order,first]),false);
+  assert.throws(()=>convertPurchaseDocument(order,'receipt',{...extra,id:'r2',number:'REC-2'},[order,first]),/من قبل/u);
+  assert.equal(canCreateFullReceipt(order.id,[order,changePurchaseStatus(first,'cancelled')]),true);
+  const posted=changePurchaseStatus(first,'received');
+  const oldDuplicate={...first,id:'r2',number:'REC-2'};
+  assert.throws(()=>getReceivablePurchaseDocument('r1',[order,posted]),/مستلم/u);
+  assert.throws(()=>getReceivablePurchaseDocument('r2',[order,posted,oldDuplicate]),/من قبل/u);
+  assert.equal(getReceivablePurchaseDocument('r1',[order,first]),first);
+});

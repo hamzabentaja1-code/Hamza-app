@@ -2,6 +2,16 @@ export type AppLanguage = 'AR' | 'FR';
 export type LayoutDirection = 'rtl' | 'ltr';
 
 const fr: Record<string, string> = {
+  "خاص سند استلام مؤكد.": "Sélectionnez un bon de réception validé.",
+  "دخل رقم الفاتورة وتاريخ صحيح.": "Saisissez le numéro et une date de facture valide.",
+  "رقم الفاتورة مسجل عند هاد المورد.": "Ce numéro de facture est déjà enregistré pour ce fournisseur.",
+  "الأمر عندو سند استلام مسجل من قبل.": "Cette commande a déjà un bon de réception.",
+  "رقم فاتورة المورد": "Numéro de facture fournisseur",
+  "تاريخ فاتورة المورد YYYY-MM-DD": "Date de facture fournisseur AAAA-MM-JJ",
+  "حفظ مرجع فاتورة المورد": "Enregistrer la référence de la facture fournisseur",
+  "ربط فاتورة المورد بسند الاستلام": "Associer la facture fournisseur au bon de réception",
+  "مرجع فقط: المخزون والدين كيتسجلو مرة وحدة عند الاستلام.": "Référence uniquement : le stock et la dette sont enregistrés une seule fois à la réception.",
+  "تسجل مرجع فاتورة المورد.": "La référence de la facture fournisseur a été enregistrée.",
   "إنشاء طلب زبون": "Créer une commande client",
   "حفظ طلب الزبون": "Enregistrer la commande client",
   "الطلب ملغى.": "La commande est annulée.",
