@@ -305,6 +305,43 @@ appId: com.hamza.app
 - assertVisible:
     id: invoice-payment-balance
     text: '.*10[.]00 DH.*15[.]00 DH'
+# Open the real Android print preview. Never print or send the document.
+- scrollUntilVisible:
+    element:
+      text: '^(Imprimer|طباعة)$'
+    direction: DOWN
+    timeout: 30000
+    centerElement: false
+- tapOn: '^(Imprimer|طباعة)$'
+- extendedWaitUntil:
+    visible:
+      id: 'com.android.printspooler:id/destination_spinner'
+    timeout: 30000
+- pressKey: Back
+- extendedWaitUntil:
+    visible:
+      id: hamza-home
+    timeout: 30000
+- tapOn:
+    id: hamza-home
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-stock-value
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-stock-value
+    text: '.* 175[.]00 DH'
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-receivables
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-receivables
+    text: '15[.]00 DH'
 - runFlow:
     file: open-module.yaml
     env:

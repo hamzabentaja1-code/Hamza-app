@@ -4,7 +4,8 @@ name: HamZa disposable Android QA (no delivery)
 # Reruns test the same commit; this is not a release workflow.
 # Run 46972921414 built/installed successfully but stopped at the Arabic switch.
 # Run 46998798178 passed French orders but reproduced the stuck switch.
-# Keep exercising every independent offline flow and log switch state.
+# Run 47012691989 passed all four offline scenarios on the same app source.
+# This run extends the Arabic and French checks to native print cancellation.
 on:
   push:
     branches: [soxo9/hamza-completion]
