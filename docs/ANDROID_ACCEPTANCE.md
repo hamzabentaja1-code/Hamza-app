@@ -39,6 +39,8 @@ The CI native smoke starts clean on a disposable emulator, tests the exact signe
 
 [Run 47059784181](https://github.com/hamzabentaja1-code/Hamza-app/actions/runs/47059784181) reproduced the Arabic failure after the test used the centered invoice button ID; Android reported HamZa as the active app after the tap and no print-error alert was visible. French print passed again. The disposable build now records only fixed stage markers (press, PDF ready, native print hand-off) to locate the failure. The production workflow does not enable those markers.
 
+[Run 47076872745](https://github.com/hamzabentaja1-code/Hamza-app/actions/runs/47076872745) confirmed the French print trace through native hand-off on its first attempt, but the automation server disconnected before the Arabic print test. On the second attempt, all four flows on that emulator stopped at the missing home subtitle; no print assertion ran. Those results do not identify an Arabic print cause. Arabic and French are now checked in separate disposable jobs to isolate startup and automation state. Production verification still defaults to all four suites.
+
 ## Candidate checks on Android, with disposable business records
 
 1. Install the exact candidate, launch with Metro off and network disabled, change French to Arabic and back, and relaunch. Review navigation, input order, mirroring, digits, line clipping and permission refusal. Test a Samsung/physical Android device for camera and local speech when available; an emulator with no compatible recognizer is not proof of recognition.

@@ -9,7 +9,9 @@ name: HamZa disposable Android QA (no delivery)
 # lost the test session before reaching print.
 # Run 47040422983 passed French print and two other suites; the Arabic label
 # tap left the app visible. Run 47059784181 reproduced that with a centered
-# control. Enable stage-only tracing in the disposable build to locate it.
+# control. Run 47076872745 attempt 1 lost Maestro before Arabic print;
+# attempt 2 failed to expose the home screen in all suites on one VM.
+# Run Arabic and French independently on two fresh emulators.
 on:
   push:
     branches: [soxo9/hamza-completion]
@@ -24,10 +26,14 @@ concurrency:
 
 jobs:
   android-qa:
-    name: Test offline on a disposable Android emulator
+    name: Offline Android QA (${{ matrix.flow }})
     if: github.repository == 'hamzabentaja1-code/Hamza-app' && github.ref == 'refs/heads/soxo9/hamza-completion'
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        flow: [customer-orders-ar, customer-orders-fr]
     env:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
@@ -79,7 +85,7 @@ jobs:
 
       - name: Exercise the exact disposable package offline
         env:
-          HAMZA_QA_ORDERS_FIRST: "1"
+          HAMZA_QA_FLOW: ${{ matrix.flow }}
           HAMZA_QA_PRINT_TRACE: "1"
         uses: reactivecircus/android-emulator-runner@v2
         with:

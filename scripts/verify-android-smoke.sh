@@ -47,6 +47,11 @@ case ",$actual," in
   *) echo "Emulator ABIs ($actual) do not include $expected." >&2; exit 1 ;;
 esac
 test "$(adb shell getprop sys.boot_completed | tr -d '\r\n')" = 1
+# Prevent an idle/locked emulator from swallowing a cold-start interaction.
+if [[ -n "${HAMZA_QA_FLOW:-}" ]]; then
+  adb shell input keyevent KEYCODE_WAKEUP
+  adb shell wm dismiss-keyguard
+fi
 adb install "$apk"
 adb shell pm path com.hamza.app | grep '^package:'
 installer="$(mktemp)"
@@ -63,6 +68,7 @@ trap cleanup EXIT
 curl --fail --silent --show-error --location --retry 3 https://get.maestro.mobile.dev -o "$installer"
 bash "$installer"
 export PATH="$HOME/.maestro/bin:$PATH"
+export MAESTRO_CLI_NO_ANALYTICS=1
 maestro --version
 # The disposable Android emulator must pass without mobile data or Wi-Fi.
 offline_enabled=1
@@ -74,9 +80,11 @@ test "$(adb shell settings get global wifi_on | tr -d '\r\n')" = 0
 # so a translation problem cannot hide stock/payment failures in later flows.
 failed=0
 flows=(smoke supplier-receipts customer-orders-ar customer-orders-fr)
-if [[ "${HAMZA_QA_ORDERS_FIRST:-0}" == "1" ]]; then
-  flows=(customer-orders-ar customer-orders-fr smoke supplier-receipts)
-fi
+case "${HAMZA_QA_FLOW:-}" in
+  '') ;;
+  customer-orders-ar|customer-orders-fr) flows=("$HAMZA_QA_FLOW") ;;
+  *) echo 'Unexpected disposable QA flow' >&2; exit 2 ;;
+esac
 for flow in "${flows[@]}"; do
   printf '\n=== %s ===\n' "$flow"
   if [[ "${HAMZA_QA_PRINT_TRACE:-0}" == "1" && "$flow" == customer-orders-* ]]; then
@@ -92,6 +100,12 @@ for flow in "${flows[@]}"; do
     find "$qa_debug/$flow" -type f -name maestro.log -exec grep -Eo '([A-Za-z_][A-Za-z0-9_$]*[.])*[A-Za-z_][A-Za-z0-9_$]*(Exception|Error)' {} + |
        sort -u | sed -n '1,18p' || true
     adb get-state || true
+    if [[ -n "${HAMZA_QA_FLOW:-}" ]]; then
+      # Startup classification aid, no stack traces, error messages or payloads.
+      adb shell pidof com.hamza.app >/dev/null && echo 'HamZa process alive' || true
+      adb logcat -d -b crash | grep -Eo 'FATAL EXCEPTION|Process: com[.]hamza[.]app|[A-Za-z0-9_$.]+(Exception|Error)' |
+        sort -u | head -16 || true
+    fi
     # Distinguish the print spooler from a tap that remains in HamZa.
     # Print known component names only, not arguments, raw UI or artifacts.
     adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' |
