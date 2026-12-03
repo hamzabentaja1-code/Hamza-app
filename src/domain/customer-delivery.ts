@@ -19,7 +19,7 @@ type PostedSalesRecord = DocumentLineage & {
 };
 export type CustomerDeliveryProgress = {
   mode:'open'|'batches'|'legacy';
-  lines:{sourceLineIndex:number;orderedMilli:number;deliveredMilli:number;remainingMilli:number}[];
+  lines:{sourceLineIndex:number;orderedMilli:number;deliveredMilli:number;remainingMilli:number;awaitingInvoiceMilli:number}[];
   canDeliver:boolean;
   fullyDelivered:boolean;
 };
@@ -107,13 +107,19 @@ function deliveryState(source:DeliverySource,records:readonly PostedSalesRecord[
 /** Reads immutable records; does not assume an invoice on its own implies delivery. */
 export function customerDeliveryProgress(source:DeliverySource,records:readonly PostedSalesRecord[]):CustomerDeliveryProgress{
   const state=deliveryState(source,records);
+  const invoiceDeliveries=new Set(records.filter(record=>record.type==='invoice'&&sameCommercialLineage(record,source)).map(record=>record.sourceDeliveryId));
+  const pending=state.splits.map(()=>0);
+  for(const record of records){
+    if(record.type!=='delivery'||!record.deliveryBatch||!sameCommercialLineage(record,source)||invoiceDeliveries.has(record.id))continue;
+    for(const line of record.lines)pending[line.sourceLineIndex!]+=scaled(line.qty,1000,invalidHistory);
+  }
   const lines=state.splits.map((line,sourceLineIndex)=>{
     const deliveredMilli=state.hasLegacyFullDelivery?line.ordered:line.delivered;
-    return {sourceLineIndex,orderedMilli:line.ordered,deliveredMilli,remainingMilli:line.ordered-deliveredMilli};
+    return {sourceLineIndex,orderedMilli:line.ordered,deliveredMilli,remainingMilli:line.ordered-deliveredMilli,awaitingInvoiceMilli:pending[sourceLineIndex]};
   });
   const fullyDelivered=lines.every(line=>line.remainingMilli===0);
   return {mode:state.mode,lines,fullyDelivered,
-    canDeliver:state.mode!=='legacy'&&!fullyDelivered&&source.status!=='ملغى'&&source.status!=='مسلم'};
+    canDeliver:state.mode!=='legacy'&&!fullyDelivered&&source.status!=='ملغى'&&source.status!=='مسلم'&&source.status!=='ملغى الباقي'};
 }
 
 /** Plan one immutable delivery, before checking and posting stock in its selected warehouse. */
@@ -122,7 +128,7 @@ export function planCustomerDelivery(
 ):CustomerDeliveryBatchFields & {customerName:string;total:number;discountCentimes?:number;fullyDelivered:boolean}{
   const state=deliveryState(source,records);
   if(state.mode==='legacy')throw new Error(legacyBlocked);
-  if(source.status==='ملغى'||source.status==='مسلم')throw new Error(closedOrder);
+  if(source.status==='ملغى'||source.status==='مسلم'||source.status==='ملغى الباقي')throw new Error(closedOrder);
   if(!warehouseId.trim()||quantities.length!==source.lines.length)throw new Error(invalidQty);
   let subtotal=0,discount=0,fullyDelivered=true;
   const lines:CustomerDeliveryLine[]=[];

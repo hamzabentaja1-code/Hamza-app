@@ -2,6 +2,31 @@ export type AppLanguage = 'AR' | 'FR';
 export type LayoutDirection = 'rtl' | 'ltr';
 
 const fr: Record<string, string> = {
+  "الكمية اللي تلغات": "Quantité annulée",
+  "تسليم جزئي": "Livraison partielle",
+  "تسليم على دفعات": "Livrer par lots",
+  "دفعة تسليم": "Lot de livraison",
+  "الكمية المسلمة": "Quantité livrée",
+  "الباقي للتسليم": "Reste à livrer",
+  "الباقي للفوترة": "Reste à facturer",
+  "الكمية للتسليم دابا": "Quantité à livrer maintenant",
+  "ملأ الباقي للتسليم": "Remplir avec les quantités restantes",
+  "تأكيد دفعة التسليم": "Valider le lot de livraison",
+  "فوترة هاد الدفعة": "Facturer ce lot",
+  "تعذر تسجيل التسليم": "Impossible d’enregistrer la livraison",
+  "اختار المخزن قبل تسجيل التسليم.": "Sélectionnez un entrepôt avant d’enregistrer la livraison.",
+  "تعذر تحديد سطور الطلب الأصلي.": "Impossible de retrouver les lignes de la commande.",
+  "تعذر التحقق من التسليمات المسجلة لهاد الطلب.": "Impossible de vérifier les livraisons enregistrées pour cette commande.",
+  "دخل كمية صحيحة ما كتفوتش الباقي للتسليم.": "Saisissez une quantité valide sans dépasser le reste à livrer.",
+  "هاد الطلب فيه فاتورة كاملة أو سند خروج قديم. التسليم على دفعات ما متاحش.": "Cette commande a déjà une facture complète ou un ancien bon de livraison. La livraison par lots est indisponible.",
+  "الطلب مسدود وما يمكنش نسجلو تسليم آخر.": "La commande est clôturée : aucune autre livraison ne peut être enregistrée.",
+  "اختار كمية للتسليم فسطر واحد على الأقل.": "Saisissez une quantité à livrer pour au moins une ligne.",
+  "تسجلات الفاتورة ديال هاد الدفعة من قبل.": "Ce lot a déjà été facturé.",
+  "فوترة هاد الطلب كتدار من دفعات التسليم.": "Facturez cette commande à partir de ses lots de livraison.",
+  "ملغى الباقي": "Reliquat annulé",
+  "إلغاء الباقي للتسليم": "Annuler le reste à livrer",
+  "إلغاء الباقي للتسليم؟": "Annuler le reste à livrer ?",
+  "سندات الخروج والفواتير اللي تسجلو غادي يبقاو بلا تغيير.": "Les bons de livraison et factures déjà enregistrés resteront inchangés.",
   "تسلمات الكمية كاملة": "Quantités entièrement réceptionnées",
   "راجع الكميات المتبقية وبيانات سند الاستلام.": "Vérifiez les quantités restantes et les données du bon de réception.",
   "الكمية المتبقية للاستلام": "Reste à recevoir",
@@ -1210,7 +1235,10 @@ const fr: Record<string, string> = {
 };
 
 export function translate(language: AppLanguage, value: string): string {
-  return language === 'FR' ? (fr[value] ?? value) : value;
+  if(language!=='FR')return value;
+  const stockPrefix='المخزون غير كافي. المتوفر: ';
+  if(value.startsWith(stockPrefix))return 'Stock insuffisant. Disponible : '+value.slice(stockPrefix.length);
+  return fr[value]??value;
 }
 
 export function getLayoutDirection(language: AppLanguage): LayoutDirection {

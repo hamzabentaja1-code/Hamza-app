@@ -27,7 +27,7 @@ export function buildActivityReportRows(input:{
 
 type PostedSale = SaleRow & SaleForReturn & {unitPrice:number;paymentMethod?:string};
 type ReportInvoice = DocumentLineage & {
-  id:number; type:string; date:string; customerName:string; number:string; total:number;
+  id:number; type:string; date:string; customerName:string; number:string; total:number; sourceDeliveryId?:number;
   lines:ReadonlyArray<{productId?:number;productName:string;qty:number;unitPrice:number;total:number}>;
 };
 
@@ -70,12 +70,13 @@ export function includeInvoicedSales(
     const weights=lines.map(line=>Number.isFinite(line.total)?Math.max(0,line.total):0);
     const sum=weights.reduce((n,value)=>n+value,0);
     const counts=new Map<number,number>();
-    const matchingDeliveries=deliveries.get(commercialLineageKey(invoice)??'')??[];
+    const relatedDeliveries=deliveries.get(commercialLineageKey(invoice)??'')??[];
+    const matchingDeliveries=invoice.sourceDeliveryId===undefined?relatedDeliveries:relatedDeliveries.filter(delivery=>delivery.id===invoice.sourceDeliveryId);
     const invoiceIssues=issuesByDocument.get('invoice:'+invoice.id)??[];
     const deliveryIssues=matchingDeliveries.flatMap(doc=>issuesByDocument.get('delivery:'+doc.id)??[]);
     // If both documents appear to issue stock, if the delivery is ambiguous, or if value is unknown,
     // allow credit but never guess physical provenance or valuation.
-    const issues=matchingDeliveries.length>1||invoiceIssues.length&&deliveryIssues.length
+    const issues=(invoice.sourceDeliveryId!==undefined&&(matchingDeliveries.length!==1||invoiceIssues.length>0))||matchingDeliveries.length>1||invoiceIssues.length&&deliveryIssues.length
       ?[]:invoiceIssues.length?invoiceIssues:deliveryIssues;
     for(const line of lines)if(line.productId&&line.productId>0)counts.set(line.productId,(counts.get(line.productId)??0)+line.qty);
     const provenance=new Map(Array.from(counts,([productId,quantity])=>[
