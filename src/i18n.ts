@@ -2,6 +2,13 @@ export type AppLanguage = 'AR' | 'FR';
 export type LayoutDirection = 'rtl' | 'ltr';
 
 const fr: Record<string, string> = {
+  "تذكيرات مواعيد التدخلات": "Rappels des interventions",
+  "تذكير بموعد التدخل": "Rappel de rendez-vous",
+  "عندك موعد تدخل قريب. حل الأجندة فـHamZa للتفاصيل.": "Une intervention approche. Ouvrez l’agenda HamZa pour les détails.",
+  "تذكير فهاد الجهاز قبل الموعد بـ30 دقيقة تقريباً. إلا بقى أقل من 30 دقيقة ما كيتبرمجش تنبيه جديد.": "Rappel sur cet appareil environ 30 minutes avant le rendez-vous. Aucun nouveau rappel n’est programmé si le rendez-vous est dans moins de 30 minutes.",
+  "الإشعارات مطفّية فإعدادات Android.": "Les notifications sont désactivées dans les réglages Android.",
+  "حل إعدادات الإشعارات": "Ouvrir les réglages des notifications",
+  "ما تأكداتش برمجة التذكيرات. عاود حل التطبيق.": "Impossible de confirmer les rappels. Rouvrez l’application.",
   "صيغة الملف غير مدعومة. استعمل XLSX ولا CSV ولا TSV.": "Format non pris en charge. Utilisez XLSX, CSV ou TSV.",
   "ما قدرناش نقراو أول ورقة فالـExcel. استعمل ملف XLSX صالح.": "Impossible de lire la première feuille. Choisissez un fichier XLSX valide.",
   "ملف Excel كبير بزاف. قسمو لملفات أصغر من 2 ميغابايت.": "Le classeur est trop volumineux. Divisez-le en fichiers XLSX de moins de 2 Mo.",

@@ -77,3 +77,7 @@ The PDF and print controls share the same A4 renderer and optional photo selecti
 ## Find products when writing a document
 
 In a quote, direct invoice or standalone customer order, search the catalog by name, reference or barcode. A camera scan uses an exact stored barcode; a unique result is selected but not added. Test an unknown code, a leading-zero code, a legacy duplicate, and camera permission refusal. No code may silently pick a similar article or reuse a previously selected article; duplicates require manual selection and text entry remains available. Check that the configured quote/invoice price and quantity can still be reviewed before tapping Add. Domain tests cover matching, not the camera; perform the scanner check on disposable hardware.
+
+### Field visit reminders (verify only after the agreed feature gate)
+
+On clean Android with synthetic appointments, verify permission is prompted only when the user opts in. In both languages verify enabled preference persists across restart, only a future scheduled intervention over 30 minutes away queues an alert, and edits/cancellation/completion remove stale alerts. Verify a generic local alert in the tray without network, with no name/address/phone, including after backgrounding. Verify disabling and revoking permission remove managed pending alerts without affecting visits or other notification channels. Allow for Android inexact scheduling; no exact-alarm permission was requested.

@@ -1,18 +1,19 @@
+import type {VisitReminderControls} from './useVisitReminders';
 import React,{useMemo,useState} from 'react';
-import {Alert,Pressable,StyleSheet,Text,TextInput,View} from 'react-native';
+import {Alert,Linking,Pressable,StyleSheet,Switch,Text,TextInput,View} from 'react-native';
 import {translate,AppLanguage} from './i18n';
 import type {ProjectRecord} from './projects';
 import type {Technician} from './technicians';
 import {buildFieldAgenda,FieldVisit,VisitInput,VisitStatus,visitKindLabels,visitStatusLabels} from './domain/field-agenda';
 
-type Props={language:AppLanguage;projects:ProjectRecord[];technicians:Technician[];visits:FieldVisit[];onSave:(input:VisitInput,id?:number)=>boolean;onStatus:(id:number,status:VisitStatus)=>void};
+type Props={language:AppLanguage;projects:ProjectRecord[];technicians:Technician[];visits:FieldVisit[];reminders:VisitReminderControls;onSave:(input:VisitInput,id?:number)=>boolean;onStatus:(id:number,status:VisitStatus)=>void};
 const blank=():VisitInput=>({title:'',customer:'',address:'',kind:'installation'});
 const kinds={delivery:'تاريخ التسليم',task:'مهمة المشروع',visit:'موعد التدخل'} as const;
 function localToday() {
   const now=new Date();
   return [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
 }
-export default function FieldAgendaWorkspace({language,projects,technicians,visits,onSave,onStatus}:Props) {
+export default function FieldAgendaWorkspace({language,projects,technicians,visits,reminders,onSave,onStatus}:Props) {
   const tr=(s:string)=>translate(language,s);
   const [visible,setVisible]=useState(false);
   const [draft,setDraft]=useState<VisitInput|null>(null);
@@ -33,6 +34,19 @@ export default function FieldAgendaWorkspace({language,projects,technicians,visi
   return <View style={s.panel}>
     <Pressable accessibilityRole="button" accessibilityState={{expanded:visible}} onPress={()=>setVisible(!visible)}><Text style={[s.heading,align]}>{tr('الأجندة وطلبات التدخل')} {visible?'−':'+'}</Text></Pressable>
     {visible&&<>
+      {reminders.supported&&<View style={s.form}>
+        <View style={[s.row,{justifyContent:'space-between',alignItems:'center'}]}>
+          <Text style={[s.text,align,{flex:1}]}>{tr('تذكيرات مواعيد التدخلات')}</Text>
+          <Switch testID="visit-reminders-switch" accessibilityLabel={tr('تذكيرات مواعيد التدخلات')} value={reminders.enabled}
+            disabled={!reminders.ready||reminders.busy} onValueChange={reminders.setEnabled} />
+        </View>
+        <Text style={[s.muted,align]}>{tr('تذكير فهاد الجهاز قبل الموعد بـ30 دقيقة تقريباً. إلا بقى أقل من 30 دقيقة ما كيتبرمجش تنبيه جديد.')}</Text>
+        {reminders.status==='permission'&&<>
+          <Text style={[s.muted,align]}>{tr('الإشعارات مطفّية فإعدادات Android.')}</Text>
+          {select(tr('حل إعدادات الإشعارات'),false,()=>void Linking.openSettings().catch(()=>Alert.alert(tr('الإشعارات مطفّية فإعدادات Android.'))))}
+        </>}
+        {reminders.status==='error'&&<Text accessibilityLiveRegion="polite" style={[s.muted,align]}>{tr('ما تأكداتش برمجة التذكيرات. عاود حل التطبيق.')}</Text>}
+      </View>}
       {select(tr('طلب تدخل جديد'),draft!==null,()=>start())}
       {draft&&<View style={s.form}>
         <View style={s.row}>{(['installation','service'] as const).map(kind=>select(tr(visitKindLabels[kind]),draft.kind===kind,()=>change({kind}),kind))}</View>

@@ -7,7 +7,7 @@ This project is an independent implementation of the workflows observed in YanCo
 - Product catalog includes references, barcodes, images, voice search, bulk import and barcode camera capture in product entry and POS.
 - Sales and purchase flows connect documents, payments, debt balances and stock movements; business logic has automated regression coverage.
 - PDF HTML generation supports Arabic RTL and French LTR; HTML output and text escaping have automated tests. Android PDF rendering still needs device review.
-- The app is a single-user local prototype. Roles, scheduled reminders, some document and purchasing workflows, and device acceptance remain open.
+- The app is a single-user local prototype. Roles, financial follow-up reminders, some document and purchasing workflows, and device acceptance remain open.
 
 ## Original workflow cross-check (December 3)
 
@@ -19,7 +19,7 @@ The original supplied Android reference and Hamza's practical workflows are the 
 | Devis, facture, bon de sortie, avoir, images, MAD TTC, Arabic/French | Implemented in source; compare paper layout and output in both languages with the supplied reference. |
 | Customer orders / partial deliveries, invoices and credits | Implemented in source; exercise exact branch against the same-SKU fixture below, including invoice pending quantity, cancellation and independent stock posting. |
 | Buying, supplier receipts/invoice references, POS, payments, stock and reports | Implemented in source; confirm stock and financial consistency across final integrated scenarios, then verify exports/print/sharing. |
-| Intervention agenda and projects | Manual scheduling implemented; automatic reminders remain missing, not interchangeable with the overdue screen. Prioritize local reminders before considering external channels. |
+| Intervention agenda and projects | Manual scheduling and opt-in offline Android visit reminders implemented in source; verify notification permission, timing, rescheduling and cancellation on the final device. Invoice reminders and external channels remain open. |
 | Users, roles, encryption/scheduled backups, contact customizations, price groups, historical balance snapshots, more advanced payment and receipt flows | Open or scope unverified. Keep each checklist item visible until reconciled with original evidence; do not assume every current paid web option was requested or implemented. |
 
 ## Required functional modules
@@ -111,7 +111,7 @@ The original supplied Android reference and Hamza's practical workflows are the 
 - [x] Offline installation/intervention requests with customer, address, optional project link and notes; schedule with a saved technician, date and time, prevent duplicate appointment starts, and retain completed/cancelled history in storage and backups. Device acceptance pending.
 
 ### Agenda and reports
-- [x] Consolidated searchable agenda for scheduled field visits, project due dates and task dates, with open/closed filters. No external calendar sync or notifications.
+- [x] Consolidated searchable agenda for scheduled field visits, project due dates and task dates, with open/closed filters. Opt-in Android reminders for scheduled field visits only (approximately 30 minutes before; subject to Android timing and permissions). Local to each device, including its preference; no customer details on the lock screen, external delivery, or calendar sync. Appointment changes, completion and cancellation reconcile queued reminders; final Android acceptance is pending.
 - [x] Project task creation, editing, completion, confirmed deletion, priorities (normal, important, urgent), validated optional due dates, assignee and local file attachments; attachment metadata survives local storage and JSON backups include the file contents with per-file and total size limits
 - [x] Separate sales (including credit notes), purchase, stock, cash, current receivables and current payables detail views with paginated rows and matching PDF, print, CSV and XLSX data. Activity views honor applied dates and text search; stock supports warehouse selection and cash supports in/out. Current balances support contact search and are explicitly not historical snapshots. Android print/share acceptance remains open.
 - [x] Activity summary with validated date range and applied text search across customer, supplier, product, expense category, technician, cash, bank and stock records; filtered totals and PDF/CSV/XLSX exports include the applied search and period, with current debt snapshots kept clearly identified. Issued invoices are included without duplicating linked POS transactions, and historic invoices without cost records are identified as such
