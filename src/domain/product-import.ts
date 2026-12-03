@@ -1,3 +1,5 @@
+import type {ProductImportRow} from './xlsx-product-import';
+
 export const MAX_PRODUCT_IMPORT_BYTES=1024*1024;
 const MAX_ROWS=2000;
 type Field='name'|'reference'|'barcode'|'category'|'costPrice'|'price'|'qty'|'brand'|'unit'|'variant'|'quotePrice'|'invoicePrice';
@@ -83,20 +85,21 @@ function numeric(value:string,kind:'optional'|'required'|'quantity'):number|unde
   return pattern.test(normalized)?Number(normalized):NaN;
 }
 
-export function previewProductImport(input:string,existing:readonly {reference?:string;barcode?:string}[]):ProductImportPreview{
-  const rows=delimitedRows(input);
+export function previewProductImport(input:string|readonly ProductImportRow[],existing:readonly {reference?:string;barcode?:string}[]):ProductImportPreview{
+  const rows:readonly ProductImportRow[]=typeof input==='string'?delimitedRows(input):input;
   const accepted:ProductImportPreview['accepted']=[],rejected:ProductImportPreview['rejected']=[];
   if(!rows.length)return {accepted,rejected};
   const possibleHeaders=rows[0].cells.map(value=>headerNames.get(clean(value)));
   const recognized=possibleHeaders.filter((v):v is Field=>v!==undefined);
   const hasHeader=recognized.length>=2;
-  if(hasHeader&&(!recognized.includes('name')||!recognized.includes('price')||new Set(recognized).size!==recognized.length))throw new Error('product_import_headers');
+  if(hasHeader&&(rows[0].unsupported||!recognized.includes('name')||!recognized.includes('price')||new Set(recognized).size!==recognized.length))throw new Error('product_import_headers');
   if(rows.length-(hasHeader?1:0)>MAX_ROWS)throw new Error('product_import_too_many_rows');
   const mapping=hasHeader?possibleHeaders:legacy;
   const seenRefs=new Set(existing.map(row=>normRef(row.reference)).filter(Boolean));
   const seenBarcodes=new Set(existing.map(row=>row.barcode?.trim()).filter(Boolean));
-  for(const {line,cells} of hasHeader?rows.slice(1):rows){
+  for(const {line,cells,unsupported} of hasHeader?rows.slice(1):rows){
     const reject=(code:ProductImportPreview['rejected'][number]['code'])=>rejected.push({line,code});
+    if(unsupported){reject('unsupported_text');continue;}
     if(cells.length>mapping.length||(!hasHeader&&cells.length<6)){reject('column_count');continue;}
     const item:Partial<Record<Field,string>>={};
     mapping.forEach((field,index)=>{if(field)item[field]=cells[index]??'';});

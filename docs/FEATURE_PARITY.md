@@ -9,6 +9,19 @@ This project is an independent implementation of the workflows observed in YanCo
 - PDF HTML generation supports Arabic RTL and French LTR; HTML output and text escaping have automated tests. Android PDF rendering still needs device review.
 - The app is a single-user local prototype. Roles, scheduled reminders, some document and purchasing workflows, and device acceptance remain open.
 
+## Original workflow cross-check (December 3)
+
+The original supplied Android reference and Hamza's practical workflows are the baseline, not the previous HamZa delivery. The November 28 follow-up confirms product import, intervention agenda, voice search, Excel/PDF reports, returns, and supplier invoicing. On December 3, Hamza reiterated that completing features comes before final device testing. The source status below is not Android release acceptance.
+
+| Workflow | Completion branch status |
+| --- | --- |
+| Product catalog, bulk import, images, barcode/ref and voice search | Implemented in source, including XLSX and CSV; verify picker, keyboard/barcode input, image matching and local speech on the final device. |
+| Devis, facture, bon de sortie, avoir, images, MAD TTC, Arabic/French | Implemented in source; compare paper layout and output in both languages with the supplied reference. |
+| Customer orders / partial deliveries, invoices and credits | Implemented in source; exercise exact branch against the same-SKU fixture below, including invoice pending quantity, cancellation and independent stock posting. |
+| Buying, supplier receipts/invoice references, POS, payments, stock and reports | Implemented in source; confirm stock and financial consistency across final integrated scenarios, then verify exports/print/sharing. |
+| Intervention agenda and projects | Manual scheduling implemented; automatic reminders remain missing, not interchangeable with the overdue screen. Prioritize local reminders before considering external channels. |
+| Users, roles, encryption/scheduled backups, contact customizations, price groups, historical balance snapshots, more advanced payment and receipt flows | Open or scope unverified. Keep each checklist item visible until reconciled with original evidence; do not assume every current paid web option was requested or implemented. |
+
 ## Required functional modules
 
 ### Dashboard and core setup
@@ -36,7 +49,7 @@ This project is an independent implementation of the workflows observed in YanCo
 - [x] MAD amounts use TTC-only pricing with no VAT calculation, as requested; configurable tax rules are not implemented
 - [x] Invoice stock deductions are validated and recorded once; the matching invoice and delivery note do not deduct it twice, in either order
 - [x] Multiple warehouse records, active warehouse selection, paired stock transfers, per-warehouse stock counts, warehouse-filtered movement ledger and persistent audit trail (normal purchase/sale/POS/delivery operations use the selected warehouse; warehouse deactivation and location/site hierarchies remain pending)
-- [x] Offline CSV/TSV product file picker and paste import with preview, valid/rejected line details, duplicate recheck, optional document prices, and warehouse-specific opening stock. The exported CSV can be imported; Excel can save a UTF-8 CSV for import. Android picker acceptance remains open.
+- [x] Offline XLSX/CSV/TSV product file picker and paste import with preview, valid/rejected line details, duplicate recheck, optional document prices, and warehouse-specific opening stock. The XLSX picker reads the first sheet and rejects formula rows (paste values instead); a blank template is shareable from Products. References and barcodes formatted as text preserve leading zeros. Android picker acceptance remains open.
 - [x] Bulk product import/export with name search, saved product catalog, PDF catalog export with or without product photos, and offline visual search that ranks each product by its closest saved photo
 
 ### Contacts

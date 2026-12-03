@@ -2,6 +2,13 @@ export type AppLanguage = 'AR' | 'FR';
 export type LayoutDirection = 'rtl' | 'ltr';
 
 const fr: Record<string, string> = {
+  "صيغة الملف غير مدعومة. استعمل XLSX ولا CSV ولا TSV.": "Format non pris en charge. Utilisez XLSX, CSV ou TSV.",
+  "ما قدرناش نقراو أول ورقة فالـExcel. استعمل ملف XLSX صالح.": "Impossible de lire la première feuille. Choisissez un fichier XLSX valide.",
+  "ملف Excel كبير بزاف. قسمو لملفات أصغر من 2 ميغابايت.": "Le classeur est trop volumineux. Divisez-le en fichiers XLSX de moins de 2 Mo.",
+  "نص أو صيغة Excel غير مدعومة؛ استعمل القيم فقط": "Texte ou formule non pris en charge ; collez uniquement les valeurs",
+  "اختار ملف Excel أو CSV أو TSV": "Choisir un fichier Excel, CSV ou TSV",
+  "كنقراو أول ورقة فـXLSX. خلّي الباركود والمرجع نص باش ما يضيعوش الأصفار.": "Seule la première feuille XLSX est lue. Saisissez les codes-barres et références au format Texte pour conserver les zéros initiaux.",
+  "نموذج Excel فارغ للمنتجات": "Modèle Excel vierge pour les produits",
   "الكمية اللي تلغات": "Quantité annulée",
   "تسليم جزئي": "Livraison partielle",
   "تسليم على دفعات": "Livrer par lots",

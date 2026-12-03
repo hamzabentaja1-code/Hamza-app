@@ -67,6 +67,8 @@ import {summarizePurchasesBySupplier} from './src/domain/purchase-report';
 
 declare const require: (id:string)=>any;
 import {ProductVoiceSession,productVoiceLocale,productVoiceTargetMatchesScreen,productVoiceValue,type ProductVoiceTarget} from './src/domain/product-voice';
+import {toByteArray} from 'base64-js';
+import {MAX_PRODUCT_XLSX_BYTES,readProductWorkbook,type ProductImportRow} from './src/domain/xlsx-product-import';
 import {MAX_PRODUCT_IMPORT_BYTES,previewProductImport,type ProductImportPreview} from './src/domain/product-import';
 let speechRecognition: typeof import('expo-speech-recognition').ExpoSpeechRecognitionModule | undefined;
 try{speechRecognition=require('expo-speech-recognition').ExpoSpeechRecognitionModule;}catch{speechRecognition=undefined;}
@@ -279,9 +281,11 @@ export default function App() {
   const [bankName,setBankName]=useState(''); const [bankOpeningAmount,setBankOpeningAmount]=useState(''); const [bankTransferAccountId,setBankTransferAccountId]=useState(''); const [bankTransferAmount,setBankTransferAmount]=useState(''); const [bankTransferDescription,setBankTransferDescription]=useState(''); const [bankTransferDirection,setBankTransferDirection]=useState<'cash_to_bank'|'bank_to_cash'>('cash_to_bank');
   const [loaded,setLoaded]=useState(false); const [storageReady,setStorageReady]=useState(false); const [backupText,setBackupText]=useState(''); const [backupFile,setBackupFile]=useState<{uri:string;name:string}>(); const [backupBusy,setBackupBusy]=useState(false);
   const [productBulkText,setProductBulkText]=useState('');
-  const [productImport,setProductImport]=useState<{source:string;preview:ProductImportPreview;warehouseId:string;filename?:string}>();
+  const [productImport,setProductImport]=useState<{source:string|readonly ProductImportRow[];preview:ProductImportPreview;warehouseId:string;filename?:string}>();
   const [productImportBusy,setProductImportBusy]=useState(false);
   const productImportOpen=useRef(false);
+  const confirmedProductImport=useRef<typeof productImport>(undefined);
+  useEffect(()=>{confirmedProductImport.current=undefined;},[productImport]);
 
   const [name,setName]=useState(''); const [price,setPrice]=useState(''); const [costPrice,setCostPrice]=useState(''); const [quotePrice,setQuotePrice]=useState(''); const [invoicePrice,setInvoicePrice]=useState(''); const [qty,setQty]=useState(''); const [productReference,setProductReference]=useState(''); const [productBarcode,setProductBarcode]=useState(''); const [productCategory,setProductCategory]=useState(''); const [productBrand,setProductBrand]=useState(''); const [productUnit,setProductUnit]=useState(''); const [productVariant,setProductVariant]=useState(''); const [editingProductId,setEditingProductId]=useState<number|null>(null);
   const [customer,setCustomer]=useState(''); const [customerPhone,setCustomerPhone]=useState(''); const [customerWhatsapp,setCustomerWhatsapp]=useState(''); const [customerAddress,setCustomerAddress]=useState(''); const [customerIce,setCustomerIce]=useState(''); const [customerRc,setCustomerRc]=useState(''); const [customerIf,setCustomerIf]=useState(''); const [customerCreditLimit,setCustomerCreditLimit]=useState(''); const [customerPaymentDays,setCustomerPaymentDays]=useState(''); const [customerOpeningBalance,setCustomerOpeningBalance]=useState('');
@@ -592,14 +596,16 @@ export default function App() {
   const pickProductPhoto=async()=>{if(photoGallery.length>=4){Alert.alert(tr('صور المنتج'),tr('الحد الأقصى أربع صور للمنتج.'));return;}try{const permission=await ImagePicker.requestMediaLibraryPermissionsAsync();if(!permission.granted){Alert.alert(tr('إذن الصور مطلوب'),tr('سمح للتطبيق بالوصول للصور لاختيار صورة المنتج.'));return;}const result=await ImagePicker.launchImageLibraryAsync({mediaTypes:['images'],allowsEditing:true,aspect:[1,1],quality:0.55,base64:true});if(result.canceled)return;const asset=result.assets[0];if(!asset.base64){Alert.alert(tr('تعذر تحميل الصورة'),tr('اختار صورة أخرى.'));return;}setPhotoGallery(current=>appendProductPhoto(current,'data:image/jpeg;base64,'+asset.base64));}catch{Alert.alert(tr('خطأ'),tr('ما قدرناش نختارو الصورة.'));}};
   const productImportMessage=(error:unknown)=>{
     const reasons:Record<string,string>={
-      product_import_format:'ملف المنتجات ماشي فصيغة CSV أو TSV صحيحة.',
+      product_import_format:'صيغة الملف غير مدعومة. استعمل XLSX ولا CSV ولا TSV.',
+      product_import_xlsx:'ما قدرناش نقراو أول ورقة فالـExcel. استعمل ملف XLSX صالح.',
+      product_import_xlsx_size:'ملف Excel كبير بزاف. قسمو لملفات أصغر من 2 ميغابايت.',
       product_import_headers:'العناوين خاص فيها اسم المنتج وثمن البيع بلا تكرار.',
       product_import_size_or_encoding:'استعمل ملف نصي UTF-8 أقل من 1 ميغابايت.',
       product_import_too_many_rows:'قسم اللائحة لأجزاء ما يفوتوش 2000 سطر.',
     };
     return tr(reasons[error instanceof Error?error.message:'']||'ما قدرناش نقراو ملف المنتجات.');
   };
-  const openProductImport=(source:string,filename?:string)=>{
+  const openProductImport=(source:string|readonly ProductImportRow[],filename?:string)=>{
     try{
       const preview=previewProductImport(source,products);
       if(!preview.accepted.length&&!preview.rejected.length){Alert.alert(tr('ما كايناش بيانات'),tr('لائحة المنتجات فارغة'));return;}
@@ -610,25 +616,27 @@ export default function App() {
     if(productImportOpen.current)return;
     productImportOpen.current=true;setProductImportBusy(true);
     try{
-      const picked=await DocumentPicker.getDocumentAsync({type:['text/csv','text/tab-separated-values','text/plain','application/vnd.ms-excel','application/octet-stream'],copyToCacheDirectory:true,multiple:false});
+      const picked=await DocumentPicker.getDocumentAsync({type:['text/csv','text/tab-separated-values','text/plain','application/vnd.ms-excel','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','application/octet-stream'],copyToCacheDirectory:true,multiple:false});
       if(picked.canceled||!picked.assets.length)return;
       const {name,uri,size}=picked.assets[0];
-      if(!/\.(csv|tsv|txt)$/i.test(name))throw new Error('product_import_format');
+      const xlsx=/\.xlsx$/i.test(name);
+      if(!xlsx&&!/\.(csv|tsv|txt)$/i.test(name))throw new Error('product_import_format');
       const measured=size??(await FileSystem.getInfoAsync(uri));
       const bytes=typeof measured==='number'?measured:measured.exists?measured.size:undefined;
-      if(!Number.isFinite(bytes)||bytes!>MAX_PRODUCT_IMPORT_BYTES)throw new Error('product_import_size_or_encoding');
-      const source=await FileSystem.readAsStringAsync(uri,{encoding:FileSystem.EncodingType.UTF8});
-      openProductImport(source,name);
+      const limit=xlsx?MAX_PRODUCT_XLSX_BYTES:MAX_PRODUCT_IMPORT_BYTES;
+      if(!Number.isFinite(bytes)||bytes!>limit)throw new Error(xlsx?'product_import_xlsx_size':'product_import_size_or_encoding');
+      const source=await FileSystem.readAsStringAsync(uri,{encoding:xlsx?FileSystem.EncodingType.Base64:FileSystem.EncodingType.UTF8});
+      openProductImport(xlsx?readProductWorkbook(toByteArray(source)):source,name);
     }catch(error){Alert.alert(tr('تعذر استيراد المنتجات'),productImportMessage(error));}
     finally{productImportOpen.current=false;setProductImportBusy(false);}
   };
   const importProductIssue=(code:ProductImportPreview['rejected'][number]['code'])=>({
     missing_name:tr('اسم المنتج ناقص'),invalid_number:tr('ثمن أو كمية غير صالحة'),duplicate:tr('مرجع أو باركود مكرر'),
-    column_count:tr('عدد الخانات ما مطابقش'),unsupported_text:tr('نص طويل أو ترميز غير مدعوم'),
+    column_count:tr('عدد الخانات ما مطابقش'),unsupported_text:tr('نص أو صيغة Excel غير مدعومة؛ استعمل القيم فقط'),
   }[code]);
   const confirmProductImport=()=>{
     const staged=productImport;
-    if(!staged||!staged.preview.accepted.length)return;
+    if(!staged||staged===confirmedProductImport.current||!staged.preview.accepted.length)return;
     if(!warehouses.some(warehouse=>warehouse.id===staged.warehouseId&&warehouse.active)){
       setProductImport(undefined);Alert.alert(tr('تعذر استيراد المنتجات'),tr('اختار مخزناً نشيطاً وعاود المعاينة.'));return;
     }
@@ -642,8 +650,11 @@ export default function App() {
       const imported:Product[]=fresh.accepted.map(({product},index)=>({id:firstId+index,...product}));
       const timestamp=new Date().toISOString();
       const movements:StockMovement[]=imported.filter(p=>p.qty>0).map(p=>({id:'opening-'+p.id,productId:String(p.id),warehouseId:staged.warehouseId,kind:'opening',quantity:p.qty,unitCost:p.costPrice,createdAt:timestamp,note:'رصيد افتتاحي من الاستيراد الجماعي'}));
-      setProducts(current=>[...imported,...current]);setStockMovements(current=>[...current,...movements]);
-      setProductImport(undefined);if(!staged.filename)setProductBulkText('');
+      confirmedProductImport.current=staged;
+      unstable_batchedUpdates(()=>{
+        setProducts(current=>[...imported,...current]);setStockMovements(current=>[...current,...movements]);
+        setProductImport(undefined);if(!staged.filename)setProductBulkText('');
+      });
       Alert.alert(tr('تم الاستيراد'),tr('منتجات تزادو')+': '+imported.length);
     }catch(error){Alert.alert(tr('تعذر استيراد المنتجات'),productImportMessage(error));}
   };
@@ -672,8 +683,9 @@ export default function App() {
       Alert.alert(tr('تعذر التصدير'),tr('ما قدرناش نشاركوا ملف Excel.'));
     }
   };
+  const productImportHeaders=['Nom','Référence','Code-barres','Catégorie','Prix achat DH','Prix vente DH','Prix devis DH','Prix facture DH','Quantité','Marque','Unité','Modèle'];
   const exportProductsCsv=()=>exportCsvFile('HamZa-products',
-    ['Nom','Référence','Code-barres','Catégorie','Prix achat DH','Prix vente DH','Prix devis DH','Prix facture DH','Quantité','Marque','Unité','Modèle'],
+    productImportHeaders,
     productsForExport.map(p=>[p.name,p.reference||'',p.barcode||'',p.category||'',p.costPrice||0,p.price,p.quotePrice??'',p.invoicePrice??'',p.qty,p.brand||'',p.unit||'',p.variant||'']));
   const exportSalesCsv=()=>exportCsvFile('HamZa-sales',
     ['Date','Produit','Client','Quantité','Prix unitaire DH','Total DH'],
@@ -1477,8 +1489,9 @@ export default function App() {
           <Text style={s.panelText}>{tr('كل سطر منتج واحد، والفاصل هو ; أو Tab. الترتيب: الاسم؛ المرجع؛ الباركود؛ الصنف؛ ثمن الشراء؛ ثمن البيع؛ الكمية؛ العلامة التجارية؛ الوحدة؛ الموديل؛ ثمن العرض؛ ثمن الفاتورة. آخر حقلين اختياريان.')}</Text>
           <TextInput value={productBulkText} onChangeText={value=>{setProductBulkText(value);setProductImport(undefined);}} multiline numberOfLines={6} textAlignVertical="top" placeholder={tr('الاسم;المرجع;الباركود;الصنف;ثمن الشراء;ثمن البيع;الكمية;العلامة التجارية;الوحدة;الموديل;ثمن العرض;ثمن الفاتورة\nRouteur;R-01;61100001;Réseau;150;220;5;TP-Link;Pièce;Archer C6;210;205')} placeholderTextColor="#888" style={[s.input,{minHeight:135,textAlign:'left',marginTop:10}]}/>
           <Pressable style={s.action} onPress={()=>openProductImport(productBulkText)}><Text style={s.actionText}>{tr('معاينة اللائحة')}</Text></Pressable>
-          <Pressable style={[s.choice,{marginTop:8,borderColor:GOLD,alignItems:'center'}]} disabled={productImportBusy} onPress={()=>void pickProductImport()}><Text style={s.gold}>{productImportBusy?tr('جاري التحميل...'):tr('اختار ملف CSV أو TSV')}</Text></Pressable>
-          <Text style={s.note}>{tr('من Excel اختار الحفظ بصيغة CSV UTF-8.')}</Text>
+          <Pressable style={[s.choice,{marginTop:8,borderColor:GOLD,alignItems:'center'}]} disabled={productImportBusy} onPress={()=>void pickProductImport()}><Text style={s.gold}>{productImportBusy?tr('جاري التحميل...'):tr('اختار ملف Excel أو CSV أو TSV')}</Text></Pressable>
+          <Text style={s.note}>{tr('كنقراو أول ورقة فـXLSX. خلّي الباركود والمرجع نص باش ما يضيعوش الأصفار.')}</Text>
+          <Pressable accessibilityRole="button" style={s.choice} onPress={()=>void exportXlsxFile('HamZa-product-template',[{name:'Produits',headers:productImportHeaders,rows:[]}])}><Text style={s.gold}>{tr('نموذج Excel فارغ للمنتجات')}</Text></Pressable>
           {productImport&&<View style={s.summary}>
             <Text style={s.panelTitle}>{tr('معاينة الاستيراد')}</Text>
             {!!productImport.filename&&<Text style={s.note}>{productImport.filename}</Text>}
