@@ -244,12 +244,18 @@ appId: com.hamza.app
 - assertVisible: 'تم تسجيل الأداء|Paiement enregistré'
 - tapOn:
     id: android:id/button1
+# The form can shrink after payment, putting history above the current
+# scroll point in RTL. Re-enter from the top before locating the record.
+- runFlow:
+    file: open-module.yaml
+    env:
+      MODULE_ID: 'hamza-module-payments'
 - scrollUntilVisible:
     element:
       id: payment-history-count
     direction: DOWN
     timeout: 30000
-    centerElement: true
+    centerElement: false
 - assertVisible:
     id: payment-history-count
     text: '.*[(]1[)]'
