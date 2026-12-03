@@ -24,12 +24,21 @@
         {
           "photosPermission": "السماح لـ HamZa باختيار صور المنتجات من جهازك."
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "السماح لـ HamZa بمسح باركود المنتجات بالكاميرا.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
       ]
     ],
     "android": {
       "package": "com.hamza.app",
       "allowBackup": false,
       "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
         "android.permission.SYSTEM_ALERT_WINDOW",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"

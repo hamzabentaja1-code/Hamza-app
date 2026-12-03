@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const {addPosLine, canParkPosCart, emptyPosCart, findPosProduct, normalizeParkedSales, posTotals, saveParkedSale, validateCheckout} = require('../.test-build/pos.js');
+const {addPosLine, canParkPosCart, emptyPosCart, findPosBarcodeProduct, findPosProduct, normalizeParkedSales, posTotals, saveParkedSale, validateCheckout} = require('../.test-build/pos.js');
 
 const products = [
   {id:'1', name:'Camera X1', reference:'CAM-X1', barcode:'123456', salePrice:1200, stock:3, trackStock:true},
@@ -12,6 +12,22 @@ test('POS search prioritizes exact barcode and reference before name match', () 
   assert.equal(findPosProduct(products, 'CB-HD').id, '2');
   assert.equal(findPosProduct(products, 'camera').id, '1');
   assert.equal(findPosProduct(products, ''), undefined);
+});
+
+test('camera scanning matches stored barcodes without falling back to names or references', () => {
+  assert.equal(findPosBarcodeProduct(products, ' 123456 ', 'code128').id, '1');
+  assert.equal(findPosBarcodeProduct(products, 'CAM-X1', 'code128'), undefined);
+  assert.equal(findPosBarcodeProduct(products, 'Camera', 'qr'), undefined);
+  assert.equal(findPosBarcodeProduct([...products, {...products[0], id:'3'}], '123456', 'code128'), undefined);
+});
+
+test('camera scanning gives exact matches priority and accepts UPC-A/EAN-13 equivalents', () => {
+  const upc = {...products[0], barcode:'012345678905'};
+  const ean = {...products[1], barcode:'0012345678905'};
+  assert.equal(findPosBarcodeProduct([upc, ean], ean.barcode, 'ean13'), ean);
+  assert.equal(findPosBarcodeProduct([upc], ean.barcode, 'ean13'), upc);
+  assert.equal(findPosBarcodeProduct([ean], upc.barcode, 'upc_a'), ean);
+  assert.equal(findPosBarcodeProduct([upc], ean.barcode, 'code128'), undefined);
 });
 
 test('POS cart adds items and prevents quantities above stock', () => {

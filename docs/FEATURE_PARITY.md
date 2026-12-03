@@ -31,7 +31,7 @@ This project is an independent implementation of the workflows observed in YanCo
 - [ ] Separate price rules for quotes/orders vs invoices
 - [ ] HT/TTC display mode and configurable tax rules where required
 - [ ] Stock tracking separately for delivery notes and invoices
-- [x] Multiple warehouse records, active warehouse selection, paired stock transfers, per-warehouse stock counts, warehouse-filtered movement ledger and persistent audit trail (normal purchase/sale/POS/delivery operations use the selected warehouse; warehouse deactivation and location/site hierarchies remain pending)
+- [x] Multiple warehouse records, active warehouse selection, paired stock transfers, per-warehouse stock counts, warehouse-filtered movement ledger and persistent audit trail (normal purchase/sale/POS/delivery operations use the selected warehouse; empty warehouses can be deactivated and reactivated while retaining their history; location/site hierarchies remain pending)
 - [x] Bulk product import/export with name search, saved product catalog, and offline visual search that ranks each product by its closest saved photo
 
 ### Contacts
@@ -39,7 +39,8 @@ This project is an independent implementation of the workflows observed in YanCo
 - [x] Customer and supplier account statements as shareable PDFs, including invoices, payments, credit notes and current balances
 - [x] Customer and supplier opening balances are included in account debt, statements and partial settlement flows; credit ceilings are validated and enforced before credit purchases and sales
 - [x] Contact payment terms are copied to new invoices and purchases; dashboard shows overdue records and links to their settlement screens
-- [ ] Automatic reminders and scheduled follow-up remain pending
+- [x] Customer and supplier contact history, with due follow-ups shown on the dashboard and completion tracking.
+- [ ] Automatic system notifications remain pending.
 - [ ] Attachments, contacts, custom fields, price groups
 
 ### Sales documents
@@ -56,7 +57,7 @@ This project is an independent implementation of the workflows observed in YanCo
 - [x] Multi-product supplier orders and full or partial goods receipts per line or across several products in one numbered receipt, with PDFs. Orders leave stock and balances unchanged until receipt; each line receipt posts a linked purchase, stock movement and supplier debt for the accepted quantity. Supplier invoice numbers, dates and actual totals can be reconciled against full or partial receipts. Supplier payables use the reconciled amounts, while stock quantities and receipt values stay at the original values. The financial CSV exports noncash invoice adjustments.
 - [ ] Supplier credit notes, returns, payment records
 - [x] Local multi-product requests for supplier prices, comparison of recorded offers, PDF export and conversion of a selected offer into a linked supplier order.
-- [ ] Detailed purchase tracking and purchase reports
+- [x] Supplier and date filtered purchase reports, with separate receipt values, current invoice payables and payments, plus PDF/CSV export.
 - [ ] Link/convert purchase documents and update stock correctly
 
 ### Cash, payments and banking
@@ -73,7 +74,8 @@ This project is an independent implementation of the workflows observed in YanCo
 - [x] Customer selection, general discount, cash/card/transfer/credit methods and checkout validation
 - [x] Checkout records sales, posts stock reduction and generates a PDF receipt
 - [x] Credit checkout creates an invoice receivable and records partial payments
-- [ ] Camera barcode scanning, categories and stock filters
+- [x] Optional camera barcode scanning in POS with explicit permission, inventory matching and stock validation. Physical barcode testing remains pending.
+- [ ] POS categories and stock filters.
 - [x] Warehouse-specific parked sales that can be resumed or deleted after restart.
 - [ ] POS return integration and physical receipt printing
 

@@ -29,7 +29,10 @@ export function normalizeWarehouses(value: unknown): Warehouse[] {
     active: item.active !== false,
   })).filter(item => item.id && item.name && !seen.has(item.id) && (seen.add(item.id), true));
   if (!normalized.some(item => item.id === DEFAULT_WAREHOUSE.id)) normalized.unshift({ ...DEFAULT_WAREHOUSE });
-  return normalized.length ? normalized : [{ ...DEFAULT_WAREHOUSE }];
+  if (!normalized.some(item => item.active)) {
+    return normalized.map(item => item.id === DEFAULT_WAREHOUSE.id ? { ...item, active: true } : item);
+  }
+  return normalized;
 }
 export type StockCountLine = {
   productId: string;
@@ -56,6 +59,32 @@ function signedQuantity(m: StockMovement): number {
     case "sale": case "return_out": case "transfer_out": return -Math.abs(m.quantity);
     case "adjustment": return m.quantity;
   }
+}
+
+export function setWarehouseActive(
+  warehouses: readonly Warehouse[],
+  warehouseId: string,
+  active: boolean,
+  movements: readonly StockMovement[],
+): Warehouse[] {
+  const warehouse = warehouses.find(item => item.id === warehouseId);
+  if (!warehouse) throw new Error("المخزن غير موجود");
+  if (warehouse.active === active) return [...warehouses];
+  if (!active) {
+    if (!warehouses.some(item => item.active && item.id !== warehouseId)) {
+      throw new Error("خاص يبقى مخزن نشيط واحد على الأقل");
+    }
+    const balances = new Map<string, number>();
+    for (const movement of movements) {
+      if (movement.warehouseId !== warehouseId) continue;
+      const previous = balances.get(movement.productId) ?? 0;
+      balances.set(movement.productId, previous + signedQuantity(movement));
+    }
+    if ([...balances.values()].some(balance => balance !== 0)) {
+      throw new Error("فرّغ مخزون هاد المخزن قبل توقيفه");
+    }
+  }
+  return warehouses.map(item => item.id === warehouseId ? { ...item, active } : item);
 }
 
 export function validateStockIssue(movements: StockMovement[], productId: string, warehouseId: string, quantity: number): string | null {

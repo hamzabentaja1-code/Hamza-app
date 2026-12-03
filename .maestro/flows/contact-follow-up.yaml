@@ -1,0 +1,43 @@
+appId: com.hamza.app
+---
+- runFlow:
+    file: enter-screen.yaml
+    env:
+      MODULE_ID: "module-customers"
+      SCREEN_TITLE: "الزبناء"
+- scrollUntilVisible:
+    element:
+      id: "customer-contact-history"
+    direction: DOWN
+    centerElement: true
+- tapOn:
+    id: "customer-contact-history"
+- tapOn:
+    id: "contact-history-summary"
+- inputText: "Follow up about the order"
+- hideKeyboard
+- tapOn:
+    id: "contact-history-date"
+- inputText: "2026-01-01"
+- hideKeyboard
+- tapOn:
+    id: "contact-history-save"
+- assertVisible: "Follow up about the order"
+- tapOn:
+    id: "contact-history-close"
+- assertNotVisible:
+    id: "contact-history-close"
+- tapOn:
+    id: "dashboard-back"
+- scrollUntilVisible:
+    element:
+      text: "Follow up about the order"
+    direction: DOWN
+- assertVisible: "متابعات مستحقة"
+- tapOn: "Follow up about the order"
+- tapOn:
+    id: "contact-history-complete"
+- assertVisible: "المتابعة تمت"
+- tapOn:
+    id: "contact-history-close"
+- assertNotVisible: "متابعات مستحقة"
