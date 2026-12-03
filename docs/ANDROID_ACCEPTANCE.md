@@ -41,6 +41,10 @@ The CI native smoke starts clean on a disposable emulator, tests the exact signe
 
 [Run 47076872745](https://github.com/hamzabentaja1-code/Hamza-app/actions/runs/47076872745) confirmed the French print trace through native hand-off on its first attempt, but the automation server disconnected before the Arabic print test. On the second attempt, all four flows on that emulator stopped at the missing home subtitle; no print assertion ran. Those results do not identify an Arabic print cause. Arabic and French are now checked in separate disposable jobs to isolate startup and automation state. Production verification still defaults to all four suites.
 
+[Run 47120680115](https://github.com/hamzabentaja1-code/Hamza-app/actions/runs/47120680115) then passed the Arabic and French order/print suites on separate fresh offline emulators. Each opened Android print preview, closed it with Back, and rechecked the invoice, 175 DH stock, 15 DH receivable, and single payment. This is evidence for preview/cancel on that disposable build, not printer output, full six-line PDF rendering, or a signed release.
+
+The separate `backup-picker` CI flow pushes only synthetic fixtures onto a disposable emulator and opens Downloads via Android's picker. It checks rejection of an unsupported backup, cancellation of a valid restore without stock changes, then explicit restore and app restart with a bilingual product name and 75 DH of saved stock. This does not authorize an operation on a physical device or prove installed-app upgrade compatibility.
+
 ## Candidate checks on Android, with disposable business records
 
 1. Install the exact candidate, launch with Metro off and network disabled, change French to Arabic and back, and relaunch. Review navigation, input order, mirroring, digits, line clipping and permission refusal. Test a Samsung/physical Android device for camera and local speech when available; an emulator with no compatible recognizer is not proof of recognition.

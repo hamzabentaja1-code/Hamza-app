@@ -83,6 +83,16 @@ flows=(smoke supplier-receipts customer-orders-ar customer-orders-fr)
 case "${HAMZA_QA_FLOW:-}" in
   '') ;;
   customer-orders-ar|customer-orders-fr) flows=("$HAMZA_QA_FLOW") ;;
+  backup-picker)
+    # Two public synthetic fixtures on this disposable emulator only.
+    adb shell mkdir -p /sdcard/Download
+    adb push tests/fixtures/hamza-ci-restore.json /sdcard/Download/hamza-ci-restore.json
+    adb push tests/fixtures/hamza-ci-invalid.json /sdcard/Download/hamza-ci-invalid.json
+    for name in hamza-ci-restore.json hamza-ci-invalid.json; do
+      adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/$name" >/dev/null
+    done
+    flows=(backup-picker)
+    ;;
   *) echo 'Unexpected disposable QA flow' >&2; exit 2 ;;
 esac
 for flow in "${flows[@]}"; do

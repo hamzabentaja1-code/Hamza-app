@@ -1,0 +1,100 @@
+appId: com.hamza.app
+---
+# Uses only synthetic files pushed into a disposable Android emulator's Downloads.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: hamza-language-subtitle
+    timeout: 90000
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: hamza-module-backup
+- runFlow:
+    file: flows/pick-backup-fixture.yaml
+    env:
+      FILE_PATTERN: '^hamza-ci-invalid[.]json$'
+- extendedWaitUntil:
+    visible:
+      text: '^تعذر التحقق من ملف النسخة$'
+    timeout: 30000
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: flows/pick-backup-fixture.yaml
+    env:
+      FILE_PATTERN: '^hamza-ci-restore[.]json$'
+- extendedWaitUntil:
+    visible:
+      text: '^تراجع ملف النسخة$'
+    timeout: 30000
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: hamza-backup-confirm-restore
+- extendedWaitUntil:
+    visible:
+      id: android:id/button2
+    timeout: 30000
+- tapOn:
+    id: android:id/button2
+- tapOn:
+    id: hamza-home
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-stock-value
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-stock-value
+    text: '.* 0[.]00 DH'
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: hamza-module-backup
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: hamza-backup-confirm-restore
+- extendedWaitUntil:
+    visible:
+      id: android:id/button1
+    timeout: 30000
+- tapOn:
+    id: android:id/button1
+- extendedWaitUntil:
+    visible:
+      text: '^(تم الاسترجاع|Restauration terminée)$'
+    timeout: 30000
+- tapOn:
+    id: android:id/button1
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: '^Gestion commerciale$'
+    timeout: 90000
+- scrollUntilVisible:
+    element:
+      id: hamza-dashboard-stock-value
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible:
+    id: hamza-dashboard-stock-value
+    text: '.* 75[.]00 DH'
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: hamza-module-products
+- scrollUntilVisible:
+    element:
+      text: '^CI Électricité الضو$'
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible: '^CI Électricité الضو$'

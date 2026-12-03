@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "app": "HamZa",
+  "exportedAt": "2026-11-10T00:00:00Z",
+  "data": {
+    "language": "FR",
+    "products": [
+      {"id": 501, "name": "CI Électricité الضو", "reference": "CI-RESTORE", "price": 25, "costPrice": 10, "qty": 3}
+    ]
+  }
+}

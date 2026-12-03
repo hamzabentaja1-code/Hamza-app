@@ -1,0 +1,15 @@
+appId: com.hamza.app
+---
+- runFlow:
+    file: scroll-tap.yaml
+    env:
+      TARGET_ID: hamza-backup-choose-file
+- extendedWaitUntil:
+    visible: 'Show roots'
+    timeout: 30000
+- tapOn: 'Show roots'
+- tapOn: '^Downloads$'
+- extendedWaitUntil:
+    visible: '${FILE_PATTERN}'
+    timeout: 30000
+- tapOn: '${FILE_PATTERN}'

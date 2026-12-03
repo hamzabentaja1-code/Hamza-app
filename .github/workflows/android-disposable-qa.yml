@@ -11,7 +11,8 @@ name: HamZa disposable Android QA (no delivery)
 # tap left the app visible. Run 47059784181 reproduced that with a centered
 # control. Run 47076872745 attempt 1 lost Maestro before Arabic print;
 # attempt 2 failed to expose the home screen in all suites on one VM.
-# Run Arabic and French independently on two fresh emulators.
+# Run 47120680115 passed cold Arabic and French order/print on separate emulators.
+# Use the same isolated setup for the native backup-picker regression check.
 on:
   push:
     branches: [soxo9/hamza-completion]
@@ -33,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flow: [customer-orders-ar, customer-orders-fr]
+        flow: [backup-picker]
     env:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
@@ -59,8 +60,6 @@ jobs:
           node scripts/audit-localization.cjs
 
       - name: Build emulator-only standalone test package
-        env:
-          EXPO_PUBLIC_HAMZA_QA_PRINT: "1"
         shell: bash
         run: |
           npx expo prebuild --platform android --clean
@@ -86,7 +85,6 @@ jobs:
       - name: Exercise the exact disposable package offline
         env:
           HAMZA_QA_FLOW: ${{ matrix.flow }}
-          HAMZA_QA_PRINT_TRACE: "1"
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
