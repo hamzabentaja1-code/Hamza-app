@@ -8,7 +8,8 @@ name: HamZa disposable Android QA (no delivery)
 # Run 47027427022 passed POS and supplier receipts but both order tests
 # lost the test session before reaching print.
 # Run 47040422983 passed French print and two other suites; the Arabic label
-# tap left the app visible. Target the centered invoice control itself.
+# tap left the app visible. Run 47059784181 reproduced that with a centered
+# control. Enable stage-only tracing in the disposable build to locate it.
 on:
   push:
     branches: [soxo9/hamza-completion]
@@ -52,6 +53,8 @@ jobs:
           node scripts/audit-localization.cjs
 
       - name: Build emulator-only standalone test package
+        env:
+          EXPO_PUBLIC_HAMZA_QA_PRINT: "1"
         shell: bash
         run: |
           npx expo prebuild --platform android --clean
@@ -77,6 +80,7 @@ jobs:
       - name: Exercise the exact disposable package offline
         env:
           HAMZA_QA_ORDERS_FIRST: "1"
+          HAMZA_QA_PRINT_TRACE: "1"
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

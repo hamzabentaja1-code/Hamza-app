@@ -1144,16 +1144,32 @@ export default function App() {
       else Alert.alert(tr('PDF جاهز'),file.uri);
     }catch(e){Alert.alert(tr('خطأ'),tr('تعذر إنشاء PDF. تأكد من تثبيت مكتبات expo-print و expo-sharing.'));}
   };
+  // Disposable Android QA only. Do not log document content, filenames or customer data.
+  const traceInvoicePrint=(stage:string)=>{
+    if(process.env.EXPO_PUBLIC_HAMZA_QA_PRINT==='1')console.info('HAMZA_QA_PRINT '+language+' '+stage);
+  };
   const exportCommercialPdf=(documentKind:PdfDocumentKind,title:string,customerName:string,lines:string[],total:number,documentDate?:string,photoProductIds?:Array<number|undefined>,action:CommercialPdfAction='share')=>{
     const rows=lines.map((text,index)=>{
       const product=products.find(item=>item.id===photoProductIds?.[index]);
       return {text,imageData:product?productPhotos(product)[0]:undefined};
     });
     const run=async(includeImages:boolean)=>{
+      const trace=(stage:string)=>{if(documentKind==='invoice'&&action==='print')traceInvoicePrint(stage);};
+      trace('render-start');
       try{
         const date=documentDate||new Date().toLocaleDateString(language==='AR'?'ar-MA':'fr-MA');
         const result=await outputCommercialPdf({language,companyProfile,title,customerName,date,lines,total,documentKind,imageRows:rows,includeImages},action,{
-          makeFile:Print.printToFileAsync,openPrint:Print.printAsync,canShare:Sharing.isAvailableAsync,openShare:Sharing.shareAsync,
+          makeFile:async options=>{
+            const file=await Print.printToFileAsync(options);
+            trace('file-ready');
+            return file;
+          },
+          openPrint:async options=>{
+            trace('native-invoked');
+            await Print.printAsync(options);
+            trace('native-returned');
+          },
+          canShare:Sharing.isAvailableAsync,openShare:Sharing.shareAsync,
           openView:async(uri)=>{
             if(Platform.OS!=='android')return false;
             try{
@@ -1171,6 +1187,7 @@ export default function App() {
           else Alert.alert(tr('PDF جاهز'),result.uri);
         }
       }catch{
+        trace('rejected');
         Alert.alert(tr('خطأ'),tr(action==='print'?'تعذرات طباعة الوثيقة.':'تعذر إنشاء PDF. تأكد من تثبيت مكتبات expo-print و expo-sharing.'));
       }
     };
@@ -1480,7 +1497,7 @@ export default function App() {
            <View style={[s.row,{gap:8,flexWrap:'wrap'}]}>
              {Platform.OS==='android'&&<Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d,'view')}><Text style={s.gold}>{tr('فتح PDF')}</Text></Pressable>}
              <Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d)}><Text style={s.gold}>{tr('مشاركة PDF')}</Text></Pressable>
-             <Pressable testID={d.type==='invoice'?'hamza-invoice-print':undefined} accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d,'print')}><Text style={s.gold}>{tr('طباعة')}</Text></Pressable>
+             <Pressable testID={d.type==='invoice'?'hamza-invoice-print':undefined} accessibilityRole="button" style={s.choice} onPressIn={d.type==='invoice'&&process.env.EXPO_PUBLIC_HAMZA_QA_PRINT==='1'?()=>traceInvoicePrint('press-in'):undefined} onPress={()=>{if(d.type==='invoice')traceInvoicePrint('press');exportSavedDocument(d,'print');}}><Text style={s.gold}>{tr('طباعة')}</Text></Pressable>
            </View>
            {renderCommercialLinks(d,d.id,true,d.type==='customer_order')}
         </View>)}

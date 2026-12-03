@@ -79,6 +79,9 @@ if [[ "${HAMZA_QA_ORDERS_FIRST:-0}" == "1" ]]; then
 fi
 for flow in "${flows[@]}"; do
   printf '\n=== %s ===\n' "$flow"
+  if [[ "${HAMZA_QA_PRINT_TRACE:-0}" == "1" && "$flow" == customer-orders-* ]]; then
+    adb logcat -c
+  fi
   if maestro test --debug-output="$qa_debug/$flow" --test-output-dir="$qa_debug/$flow" ".maestro/$flow.yaml"; then
     printf 'PASS: %s\n' "$flow"
   else
@@ -110,6 +113,10 @@ for node in ElementTree.parse(sys.stdin).iter("node"):
 ' || true
       adb shell rm -f /data/local/tmp/hamza-ui.xml || true
     fi
+  fi
+  if [[ "${HAMZA_QA_PRINT_TRACE:-0}" == "1" && "$flow" == customer-orders-* ]]; then
+    # No timestamps, paths, raw errors or document information.
+    adb logcat -d -s ReactNativeJS:I | grep -Eo 'HAMZA_QA_PRINT (AR|FR) (press-in|press|render-start|file-ready|native-invoked|native-returned|rejected)\b' | tail -20 || true
   fi
 done
 exit "$failed"

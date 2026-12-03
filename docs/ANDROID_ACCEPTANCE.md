@@ -37,6 +37,8 @@ The CI native smoke starts clean on a disposable emulator, tests the exact signe
 
 [Run 47040422983](https://github.com/hamzabentaja1-code/Hamza-app/actions/runs/47040422983) opened and cancelled native print in French, with unchanged invoice, stock and payment assertions. POS and supplier receipts also passed. Arabic reached the expected invoice, total and balance after restart, but the label-based tap did not surface the print spinner. The dump still showed HamZa controls; it did not establish whether the tap reached the handler. The next check targets the actual invoice button at screen center and records whether Android print or HamZa stays in front. This does not count as Arabic print acceptance yet.
 
+[Run 47059784181](https://github.com/hamzabentaja1-code/Hamza-app/actions/runs/47059784181) reproduced the Arabic failure after the test used the centered invoice button ID; Android reported HamZa as the active app after the tap and no print-error alert was visible. French print passed again. The disposable build now records only fixed stage markers (press, PDF ready, native print hand-off) to locate the failure. The production workflow does not enable those markers.
+
 ## Candidate checks on Android, with disposable business records
 
 1. Install the exact candidate, launch with Metro off and network disabled, change French to Arabic and back, and relaunch. Review navigation, input order, mirroring, digits, line clipping and permission refusal. Test a Samsung/physical Android device for camera and local speech when available; an emulator with no compatible recognizer is not proof of recognition.
