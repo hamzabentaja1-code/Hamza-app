@@ -89,8 +89,12 @@ for flow in "${flows[@]}"; do
     find "$qa_debug/$flow" -type f -name maestro.log -exec grep -Eo '([A-Za-z_][A-Za-z0-9_$]*[.])*[A-Za-z_][A-Za-z0-9_$]*(Exception|Error)' {} + |
        sort -u | sed -n '1,18p' || true
     adb get-state || true
-    # Print just the language controls from the synthetic UI, not the whole
-    # screen or any raw APK/diagnostic artifact.
+    # Distinguish the print spooler from a tap that remains in HamZa.
+    # Print known component names only, not arguments, raw UI or artifacts.
+    adb shell dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity' |
+      grep -Eo '(com[.]hamza[.]app|com[.]android[.]printspooler)/[A-Za-z0-9._$]+' |
+      sort -u || true
+    # Include only allowlisted controls and error labels from the synthetic UI.
     if adb shell uiautomator dump /data/local/tmp/hamza-ui.xml >/dev/null; then
       adb exec-out cat /data/local/tmp/hamza-ui.xml | python3 -c '
 import sys
@@ -98,7 +102,10 @@ from xml.etree import ElementTree
 for node in ElementTree.parse(sys.stdin).iter("node"):
     ident = node.get("resource-id", "").rsplit("/", 1)[-1]
     label = node.get("text", "")
-    if ident in ("hamza-toggle-language", "hamza-language-subtitle", "hamza-home") or label in ("تسيير تجاري", "Gestion commerciale"):
+    if ident in ("hamza-toggle-language", "hamza-language-subtitle", "hamza-home", "hamza-invoice-print", "destination_spinner") or label in (
+        "تسيير تجاري", "Gestion commerciale", "تعذرات طباعة الوثيقة.",
+        "Impossible d’imprimer le document.", "طباعة بلا صور", "Imprimer sans photos"
+    ):
         print(ident, repr(label), repr(node.get("content-desc")), node.get("bounds"))
 ' || true
       adb shell rm -f /data/local/tmp/hamza-ui.xml || true

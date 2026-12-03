@@ -308,11 +308,12 @@ appId: com.hamza.app
 # Open the real Android print preview. Never print or send the document.
 - scrollUntilVisible:
     element:
-      text: '^(Imprimer|طباعة)$'
+      id: hamza-invoice-print
     direction: DOWN
     timeout: 30000
-    centerElement: false
-- tapOn: '^(Imprimer|طباعة)$'
+    centerElement: true
+- tapOn:
+    id: hamza-invoice-print
 - extendedWaitUntil:
     visible:
       id: 'com.android.printspooler:id/destination_spinner'

@@ -1480,7 +1480,7 @@ export default function App() {
            <View style={[s.row,{gap:8,flexWrap:'wrap'}]}>
              {Platform.OS==='android'&&<Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d,'view')}><Text style={s.gold}>{tr('فتح PDF')}</Text></Pressable>}
              <Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d)}><Text style={s.gold}>{tr('مشاركة PDF')}</Text></Pressable>
-             <Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d,'print')}><Text style={s.gold}>{tr('طباعة')}</Text></Pressable>
+             <Pressable testID={d.type==='invoice'?'hamza-invoice-print':undefined} accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d,'print')}><Text style={s.gold}>{tr('طباعة')}</Text></Pressable>
            </View>
            {renderCommercialLinks(d,d.id,true,d.type==='customer_order')}
         </View>)}

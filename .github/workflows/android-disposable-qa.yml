@@ -6,7 +6,9 @@ name: HamZa disposable Android QA (no delivery)
 # Run 46998798178 passed French orders but reproduced the stuck switch.
 # Run 47012691989 passed all four offline scenarios on the same app source.
 # Run 47027427022 passed POS and supplier receipts but both order tests
-# lost the test session before reaching print. Run those cases first now.
+# lost the test session before reaching print.
+# Run 47040422983 passed French print and two other suites; the Arabic label
+# tap left the app visible. Target the centered invoice control itself.
 on:
   push:
     branches: [soxo9/hamza-completion]
