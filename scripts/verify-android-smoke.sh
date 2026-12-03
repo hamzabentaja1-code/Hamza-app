@@ -50,8 +50,10 @@ test "$(adb shell getprop sys.boot_completed | tr -d '\r\n')" = 1
 adb install "$apk"
 adb shell pm path com.hamza.app | grep '^package:'
 installer="$(mktemp)"
+qa_debug="$(mktemp -d)"
 cleanup(){
   rm -f "$installer"
+  rm -rf "$qa_debug"
   if [[ "${offline_enabled:-}" = 1 ]]; then
     adb shell cmd connectivity airplane-mode disable >/dev/null 2>&1 || true
     adb shell svc wifi enable >/dev/null 2>&1 || true
@@ -71,13 +73,22 @@ test "$(adb shell settings get global wifi_on | tr -d '\r\n')" = 0
 # Each flow resets only this disposable emulator. Continue after a failed assertion
 # so a translation problem cannot hide stock/payment failures in later flows.
 failed=0
-for flow in smoke supplier-receipts customer-orders-ar customer-orders-fr; do
+flows=(smoke supplier-receipts customer-orders-ar customer-orders-fr)
+if [[ "${HAMZA_QA_ORDERS_FIRST:-0}" == "1" ]]; then
+  flows=(customer-orders-ar customer-orders-fr smoke supplier-receipts)
+fi
+for flow in "${flows[@]}"; do
   printf '\n=== %s ===\n' "$flow"
-  if maestro test ".maestro/$flow.yaml"; then
+  if maestro test --debug-output="$qa_debug/$flow" --test-output-dir="$qa_debug/$flow" ".maestro/$flow.yaml"; then
     printf 'PASS: %s\n' "$flow"
   else
     printf 'FAIL: %s\n' "$flow" >&2
     failed=1
+    # Report exception class names for diagnosis without exposing raw logs,
+    # synthetic screenshots, or the APK through the public repository.
+    find "$qa_debug/$flow" -type f -name maestro.log -exec grep -Eo '([A-Za-z_][A-Za-z0-9_$]*[.])*[A-Za-z_][A-Za-z0-9_$]*(Exception|Error)' {} + |
+       sort -u | sed -n '1,18p' || true
+    adb get-state || true
     # Print just the language controls from the synthetic UI, not the whole
     # screen or any raw APK/diagnostic artifact.
     if adb shell uiautomator dump /data/local/tmp/hamza-ui.xml >/dev/null; then

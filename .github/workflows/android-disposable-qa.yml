@@ -5,7 +5,8 @@ name: HamZa disposable Android QA (no delivery)
 # Run 46972921414 built/installed successfully but stopped at the Arabic switch.
 # Run 46998798178 passed French orders but reproduced the stuck switch.
 # Run 47012691989 passed all four offline scenarios on the same app source.
-# This run extends the Arabic and French checks to native print cancellation.
+# Run 47027427022 passed POS and supplier receipts but both order tests
+# lost the test session before reaching print. Run those cases first now.
 on:
   push:
     branches: [soxo9/hamza-completion]
@@ -72,6 +73,8 @@ jobs:
           test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm
 
       - name: Exercise the exact disposable package offline
+        env:
+          HAMZA_QA_ORDERS_FIRST: "1"
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
