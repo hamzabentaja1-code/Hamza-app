@@ -51,6 +51,26 @@ appId: com.hamza.app
 - runFlow:
     file: flows/scroll-tap.yaml
     env:
+      TARGET_ID: hamza-delivery-view-pdf
+- runFlow:
+    when:
+      visible: '^HamZa QA PDF Probe$'
+    commands:
+      - tapOn: '^HamZa QA PDF Probe$'
+      - tapOn:
+          text: '(?i)^Just once$'
+          optional: true
+- extendedWaitUntil:
+    visible: '^QA PDF probe: one readable page$'
+    timeout: 30000
+- pressKey: Back
+- extendedWaitUntil:
+    visible:
+      id: hamza-delivery-view-pdf
+    timeout: 30000
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
       TARGET_ID: hamza-delivery-print
 - extendedWaitUntil:
     visible:

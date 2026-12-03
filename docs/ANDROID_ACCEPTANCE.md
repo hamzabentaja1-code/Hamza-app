@@ -47,6 +47,8 @@ The separate `backup-picker` CI flow pushes only synthetic fixtures onto a dispo
 
 The [native restore run](https://github.com/hamzabentaja1-code/Hamza-app/actions/runs/47135593756) passed all of those assertions. The follow-on test restores a separate, populated delivery note built from the six-line synthetic fixture, saves it via Android's Print Spooler to the disposable emulator, and verifies the resulting PDF page count and extracted contents. The PDF and extracted text are removed with the emulator and never published. Text assertions alone are not a visual fit, full photo, or viewer zoom check.
 
+[Run 47164374099](https://github.com/hamzabentaja1-code/Hamza-app/actions/runs/47164374099) saved a real Android print-preview PDF and confirmed all six names, the saved date, 350 DH and 7 DH unit prices, and 2 390 DH TTC with no separate TVA on one page. The next check opens the same note directly in a separate test-only PDF activity that must be able to render one nonblank page using a read-only Android file grant; Back must return to the same document. The probe is compiled only for the disposable emulator, needs no network or storage permission and is not bundled in HamZa. This checks a recipient's ability to read the PDF, not a commercial viewer's pinch/zoom.
+
 ## Candidate checks on Android, with disposable business records
 
 1. Install the exact candidate, launch with Metro off and network disabled, change French to Arabic and back, and relaunch. Review navigation, input order, mirroring, digits, line clipping and permission refusal. Test a Samsung/physical Android device for camera and local speech when available; an emulator with no compatible recognizer is not proof of recognition.

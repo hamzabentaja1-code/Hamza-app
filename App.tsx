@@ -1497,7 +1497,7 @@ export default function App() {
           <Text testID={d.type==='customer_order'?'order-total':d.type==='invoice'?'invoice-total':undefined} style={s.itemPrice}>{d.total.toFixed(2)} DH</Text>
            {renderCustomerOrderActions(d)}
            <View style={[s.row,{gap:8,flexWrap:'wrap'}]}>
-             {Platform.OS==='android'&&<Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d,'view')}><Text style={s.gold}>{tr('فتح PDF')}</Text></Pressable>}
+             {Platform.OS==='android'&&<Pressable testID={d.type==='delivery'?'hamza-delivery-view-pdf':undefined} accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d,'view')}><Text style={s.gold}>{tr('فتح PDF')}</Text></Pressable>}
              <Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d)}><Text style={s.gold}>{tr('مشاركة PDF')}</Text></Pressable>
              <Pressable testID={d.type==='invoice'?'hamza-invoice-print':d.type==='delivery'?'hamza-delivery-print':undefined} accessibilityRole="button" style={s.choice} onPressIn={d.type==='invoice'&&process.env.EXPO_PUBLIC_HAMZA_QA_PRINT==='1'?()=>traceInvoicePrint('press-in'):undefined} onPress={()=>{if(d.type==='invoice')traceInvoicePrint('press');exportSavedDocument(d,'print');}}><Text style={s.gold}>{tr('طباعة')}</Text></Pressable>
            </View>

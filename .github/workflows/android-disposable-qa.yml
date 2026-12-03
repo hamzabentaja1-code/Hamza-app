@@ -13,7 +13,8 @@ name: HamZa disposable Android QA (no delivery)
 # attempt 2 failed to expose the home screen in all suites on one VM.
 # Run 47120680115 passed cold Arabic and French order/print on separate emulators.
 # Run 47135593756 passed native backup picker and persisted the restore.
-# Now check the six-line delivery note exported by Android Print Spooler.
+# Run 47164374099 checked the actual six-line PDF exported by Android Print.
+# Also verify direct opening in an isolated test PDF receiver.
 on:
   push:
     branches: [soxo9/hamza-completion]
@@ -90,6 +91,11 @@ jobs:
           sudo udevadm settle
           test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm
 
+      - name: Build the disposable PDF probe
+        run: |
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar" || sdkmanager "platforms;android-35"
+          bash tests/android-pdf-probe/build.sh "$RUNNER_TEMP/hamza-pdf-probe.apk"
+
       - name: Exercise the exact disposable package offline
         env:
           HAMZA_QA_FLOW: ${{ matrix.flow }}
@@ -105,4 +111,4 @@ jobs:
 
       - name: Remove the non-deliverable build
         if: always()
-        run: rm -rf android/app/build/outputs/apk
+        run: rm -rf android/app/build/outputs/apk "$RUNNER_TEMP/hamza-pdf-probe.apk" "$RUNNER_TEMP/hamza-pdf-probe.apk.idsig"

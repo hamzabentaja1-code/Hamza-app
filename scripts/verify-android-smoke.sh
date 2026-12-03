@@ -94,6 +94,7 @@ case "${HAMZA_QA_FLOW:-}" in
     flows=(backup-picker)
     ;;
   print-delivery-pdf)
+    adb install "${RUNNER_TEMP:?}/hamza-pdf-probe.apk"
     python3 - "$qa_debug/hamza-ci-delivery.json" <<'PY_FIXTURE'
 import json, sys
 from pathlib import Path
@@ -176,7 +177,7 @@ for node in ElementTree.parse(sys.stdin).iter("node"):
     if ident in ("hamza-toggle-language", "hamza-language-subtitle", "hamza-home", "hamza-invoice-print", "destination_spinner") or label in (
         "تسيير تجاري", "Gestion commerciale", "تعذرات طباعة الوثيقة.",
         "Impossible d’imprimer le document.", "طباعة بلا صور", "Imprimer sans photos"
-    ):
+    ) or label.startswith("QA PDF probe: "):
         print(ident, repr(label), repr(node.get("content-desc")), node.get("bounds"))
 ' || true
       adb shell rm -f /data/local/tmp/hamza-ui.xml || true
