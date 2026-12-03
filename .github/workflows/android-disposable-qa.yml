@@ -12,7 +12,8 @@ name: HamZa disposable Android QA (no delivery)
 # control. Run 47076872745 attempt 1 lost Maestro before Arabic print;
 # attempt 2 failed to expose the home screen in all suites on one VM.
 # Run 47120680115 passed cold Arabic and French order/print on separate emulators.
-# Use the same isolated setup for the native backup-picker regression check.
+# Run 47135593756 passed native backup picker and persisted the restore.
+# Now check the six-line delivery note exported by Android Print Spooler.
 on:
   push:
     branches: [soxo9/hamza-completion]
@@ -34,7 +35,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        flow: [backup-picker]
+        flow: [print-delivery-pdf]
     env:
       CI: 'true'
       EXPO_NO_TELEMETRY: '1'
@@ -72,6 +73,13 @@ jobs:
 
       - name: Confirm emulator package is present
         run: bash scripts/verify-android-smoke.sh android/app/build/outputs/apk/release x86_64
+
+      - name: Check PDF verification tools
+        run: |
+          if ! command -v pdftotext || ! command -v pdfinfo; then
+            sudo apt-get update
+            sudo apt-get install -y poppler-utils
+          fi
 
       - name: Verify KVM on hosted Linux
         shell: bash

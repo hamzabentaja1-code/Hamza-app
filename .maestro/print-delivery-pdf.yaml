@@ -1,0 +1,79 @@
+appId: com.hamza.app
+---
+# Test only on an isolated Android CI emulator with the matching synthetic backup.
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible:
+      id: hamza-language-subtitle
+    timeout: 90000
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: hamza-module-backup
+- runFlow:
+    file: flows/pick-backup-fixture.yaml
+    env:
+      FILE_PATTERN: '^hamza-ci-delivery[.]json$'
+- extendedWaitUntil:
+    visible:
+      text: '^تراجع ملف النسخة$'
+    timeout: 30000
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: hamza-backup-confirm-restore
+- extendedWaitUntil:
+    visible:
+      id: android:id/button1
+    timeout: 30000
+- tapOn:
+    id: android:id/button1
+- extendedWaitUntil:
+    visible:
+      text: '^(تم الاسترجاع|Restauration terminée)$'
+    timeout: 30000
+- tapOn:
+    id: android:id/button1
+- runFlow:
+    file: flows/open-module.yaml
+    env:
+      MODULE_ID: hamza-module-delivery
+- scrollUntilVisible:
+    element:
+      text: 'BL-81.*Atelier Démonstration'
+    direction: DOWN
+    timeout: 30000
+    centerElement: true
+- assertVisible: 'BL-81.*Atelier Démonstration'
+- runFlow:
+    file: flows/scroll-tap.yaml
+    env:
+      TARGET_ID: hamza-delivery-print
+- extendedWaitUntil:
+    visible:
+      id: 'com.android.printspooler:id/destination_spinner'
+    timeout: 30000
+- runFlow:
+    when:
+      notVisible: 'Save to PDF'
+    commands:
+      - tapOn:
+          id: 'com.android.printspooler:id/destination_spinner'
+      - tapOn: '^Save as PDF$'
+- extendedWaitUntil:
+    visible: 'Save to PDF'
+    timeout: 30000
+- tapOn: 'Save to PDF'
+- extendedWaitUntil:
+    visible: 'Show roots'
+    timeout: 30000
+- tapOn: 'Show roots'
+- tapOn: '^Downloads$'
+- tapOn:
+    id: android:id/button1
+- extendedWaitUntil:
+    visible: 'BL-81.*Atelier Démonstration'
+    timeout: 30000

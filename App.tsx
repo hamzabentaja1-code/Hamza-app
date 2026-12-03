@@ -74,6 +74,7 @@ const GOLD = '#D6AE55';
 const tryCalculateDueDate=(issueDate:string,paymentDelayDays?:number)=>{try{return calculateDueDate(issueDate,paymentDelayDays);}catch{return null;}};
 const moduleTestIds:Record<string,string>={
   'Backup & Restore':'hamza-module-backup',
+  'Delivery notes':'hamza-module-delivery',
   Products:'hamza-module-products',
   'Point of Sale':'hamza-module-pos',
   Suppliers:'hamza-module-suppliers',
@@ -1498,7 +1499,7 @@ export default function App() {
            <View style={[s.row,{gap:8,flexWrap:'wrap'}]}>
              {Platform.OS==='android'&&<Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d,'view')}><Text style={s.gold}>{tr('فتح PDF')}</Text></Pressable>}
              <Pressable accessibilityRole="button" style={s.choice} onPress={()=>exportSavedDocument(d)}><Text style={s.gold}>{tr('مشاركة PDF')}</Text></Pressable>
-             <Pressable testID={d.type==='invoice'?'hamza-invoice-print':undefined} accessibilityRole="button" style={s.choice} onPressIn={d.type==='invoice'&&process.env.EXPO_PUBLIC_HAMZA_QA_PRINT==='1'?()=>traceInvoicePrint('press-in'):undefined} onPress={()=>{if(d.type==='invoice')traceInvoicePrint('press');exportSavedDocument(d,'print');}}><Text style={s.gold}>{tr('طباعة')}</Text></Pressable>
+             <Pressable testID={d.type==='invoice'?'hamza-invoice-print':d.type==='delivery'?'hamza-delivery-print':undefined} accessibilityRole="button" style={s.choice} onPressIn={d.type==='invoice'&&process.env.EXPO_PUBLIC_HAMZA_QA_PRINT==='1'?()=>traceInvoicePrint('press-in'):undefined} onPress={()=>{if(d.type==='invoice')traceInvoicePrint('press');exportSavedDocument(d,'print');}}><Text style={s.gold}>{tr('طباعة')}</Text></Pressable>
            </View>
            {renderCommercialLinks(d,d.id,true,d.type==='customer_order')}
         </View>)}

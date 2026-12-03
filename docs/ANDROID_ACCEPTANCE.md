@@ -45,6 +45,8 @@ The CI native smoke starts clean on a disposable emulator, tests the exact signe
 
 The separate `backup-picker` CI flow pushes only synthetic fixtures onto a disposable emulator and opens Downloads via Android's picker. It checks rejection of an unsupported backup, cancellation of a valid restore without stock changes, then explicit restore and app restart with a bilingual product name and 75 DH of saved stock. This does not authorize an operation on a physical device or prove installed-app upgrade compatibility.
 
+The [native restore run](https://github.com/hamzabentaja1-code/Hamza-app/actions/runs/47135593756) passed all of those assertions. The follow-on test restores a separate, populated delivery note built from the six-line synthetic fixture, saves it via Android's Print Spooler to the disposable emulator, and verifies the resulting PDF page count and extracted contents. The PDF and extracted text are removed with the emulator and never published. Text assertions alone are not a visual fit, full photo, or viewer zoom check.
+
 ## Candidate checks on Android, with disposable business records
 
 1. Install the exact candidate, launch with Metro off and network disabled, change French to Arabic and back, and relaunch. Review navigation, input order, mirroring, digits, line clipping and permission refusal. Test a Samsung/physical Android device for camera and local speech when available; an emulator with no compatible recognizer is not proof of recognition.

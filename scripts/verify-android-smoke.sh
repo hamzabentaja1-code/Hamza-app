@@ -93,6 +93,27 @@ case "${HAMZA_QA_FLOW:-}" in
     done
     flows=(backup-picker)
     ;;
+  print-delivery-pdf)
+    python3 - "$qa_debug/hamza-ci-delivery.json" <<'PY_FIXTURE'
+import json, sys
+from pathlib import Path
+
+source = json.loads(Path("tests/fixtures/bon-de-sortie.json").read_text())
+lines = [dict(row, total=row["qty"] * row["unitPrice"]) for row in source["lines"]]
+total = sum(row["total"] for row in lines)
+assert total * 100 == source["expectedTotalCentimes"]
+products = [{"id": row["productId"], "name": row["productName"], "qty": 0, "price": row["unitPrice"]} for row in lines]
+delivery = {"id": 81, "number": "BL-81", "type": "delivery", "status": "مسجل",
+            "date": source["date"], "customerName": source["customerName"], "lines": lines, "total": total}
+envelope = {"app": "HamZa", "schemaVersion": 1, "exportedAt": "2026-10-15T12:00:00Z",
+            "data": {"language": "FR", "products": products, "documents": [delivery]}}
+Path(sys.argv[1]).write_text(json.dumps(envelope, ensure_ascii=False), encoding="utf-8")
+PY_FIXTURE
+    adb shell mkdir -p /sdcard/Download
+    adb push "$qa_debug/hamza-ci-delivery.json" /sdcard/Download/hamza-ci-delivery.json
+    adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/hamza-ci-delivery.json >/dev/null
+    flows=(print-delivery-pdf)
+    ;;
   *) echo 'Unexpected disposable QA flow' >&2; exit 2 ;;
 esac
 for flow in "${flows[@]}"; do
@@ -101,6 +122,29 @@ for flow in "${flows[@]}"; do
     adb logcat -c
   fi
   if maestro test --debug-output="$qa_debug/$flow" --test-output-dir="$qa_debug/$flow" ".maestro/$flow.yaml"; then
+    if [[ "$flow" == print-delivery-pdf ]]; then
+      pdf_path="$qa_debug/hamza-ci-print.pdf"
+      mapfile -t printed < <(adb shell find /sdcard/Download -maxdepth 1 -type f -name '*.pdf' | tr -d '\r')
+      [[ ${#printed[@]} == 1 && "${printed[0]}" == /sdcard/Download/*.pdf ]]
+      adb pull "${printed[0]}" "$pdf_path"
+      pdfinfo "$pdf_path" | grep -Eq '^Pages:[[:space:]]+1$'
+      pdftotext -layout "$pdf_path" "$qa_debug/hamza-ci-print.txt"
+      python3 - "$qa_debug/hamza-ci-print.txt" <<'PY_ASSERT'
+import json, re, sys, unicodedata
+from pathlib import Path
+
+normalize = lambda value: " ".join(unicodedata.normalize("NFKC", value).split())
+text = normalize(Path(sys.argv[1]).read_text(encoding="utf-8"))
+fixture = json.loads(Path("tests/fixtures/bon-de-sortie.json").read_text())
+for value in ["BL-81", fixture["date"], fixture["customerName"], "2 390,00 DH",
+              *[row["productName"] for row in fixture["lines"]]]:
+    if normalize(value) not in text:
+        raise SystemExit(f"Printed synthetic document missed expected value: {value}")
+assert re.search(r"(?<!\d)350,00 DH", text) and re.search(r"(?<!\d)7,00 DH", text)
+assert not re.search(r"\bTVA\b", text)
+print("Verified all six lines, saved date, key unit prices, TTC and no TVA on one native PDF page.")
+PY_ASSERT
+    fi
     printf 'PASS: %s\n' "$flow"
   else
     printf 'FAIL: %s\n' "$flow" >&2
